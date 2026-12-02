@@ -1,0 +1,54 @@
+[package]
+name = "true_ai_browser"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+description = "Rust outbound transport with TLS, HTTP/1.1, HTTP/2, and explicit proxy routing"
+
+[features]
+default = []
+http3 = []
+live-tests = []
+fips = ["boring/fips", "tokio-boring/fips"]
+
+[dependencies]
+# TLS via BoringSSL
+boring = "5.6.1"
+boring-sys = "5.6.1"
+tokio-boring = "5.6.1"
+
+# Async runtime and HTTP protocol drivers
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs"] }
+bytes = "1.12"
+http = "1.5"
+http-body-util = "0.1"
+httparse = "1"
+hyper = { version = "1", features = ["client", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+
+# HTTP response decompression
+brotli = "9.1"
+zstd = "0.14"
+flate2 = "1.1"
+
+# URL, serialization, fixtures
+url = "2.5"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Errors & observability
+thiserror = "2.0"
+tracing = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+rustls-native-certs = "0.8"
+
+[dev-dependencies]
+# Uses default `ring` + `pem` backend (avoids aws-lc-rs linker conflicts with boring-sys)
+rcgen = "0.14"
+rand = "0.10"
+rand_chacha = "0.10"
+sha2 = "0.11"
+tokio-util = "0.7"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }

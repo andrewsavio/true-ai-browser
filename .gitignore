@@ -1,0 +1,7 @@
+/target/
+*.pcap
+*.pcapng
+*.key
+*.pem
+.env
+.env.*
