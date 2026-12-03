@@ -47,6 +47,8 @@ The engine operates on the DOM and semantic tree. It has no visual page renderer
 
 All six phases have runnable proofs of concept and test reports.
 
+The [four-site MCP field test](poc/real-site-mcp.md) records live results, browser fixes, and remaining interaction limits.
+
 | Phase | What to explore | Demo | Results |
 | --- | --- | --- | --- |
 | 1 | Verified TLS, HTTP pooling, proxy recovery | [Run](poc/phase1poc.md) | [Report](phase_1.md) |

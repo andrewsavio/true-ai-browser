@@ -699,3 +699,68 @@ async fn practical_paging_respects_handoff_and_tiny_budgets() {
     assert!(handoff.get("next_cursor").is_none());
     client.cancel().await.unwrap();
 }
+
+#[tokio::test]
+async fn practical_fragment_links_preserve_document_and_form_state() {
+    let site = MockHttp1Server::spawn_plain().await;
+    let html =
+        format!("<a href='#details'>Skip to details</a>{TICKET}<p id='details'>More details</p>");
+    route(&site, "/", &html);
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    let before = snapshot(&client).await;
+    ok(
+        &client,
+        "browser_type",
+        json!({"ref":reference(&before, "Subject"), "text":"Keep this draft"}),
+    )
+    .await;
+    let edited = snapshot(&client).await;
+    let link = reference(&edited, "Skip to details");
+    let action = ok(&client, "browser_click", json!({"ref":link})).await;
+    assert_eq!(action["same_document"], true);
+    let after = snapshot(&client).await;
+    assert_eq!(
+        after["snapshot"]["document_id"],
+        edited["snapshot"]["document_id"]
+    );
+    assert_eq!(
+        after["snapshot"]["revision"],
+        edited["snapshot"]["revision"]
+    );
+    ok(
+        &client,
+        "browser_click",
+        json!({"ref":reference(&after, "Save draft")}),
+    )
+    .await;
+    assert_eq!(
+        status(&snapshot(&client).await),
+        "Draft saved: Keep this draft"
+    );
+    assert_eq!(site.captures().len(), 1);
+    client.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn practical_heading_preserves_line_breaks_and_inline_words() {
+    let site = MockHttp1Server::spawn_plain().await;
+    route(
+        &site,
+        "/",
+        "<title>Training</title><h1>Learn. Build.<br>Grow with APK.</h1><h2>Full<em>stack</em> training</h2>",
+    );
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    let page = snapshot(&client).await;
+    let headings: Vec<_> = rows(&page)
+        .iter()
+        .filter(|row| row["role"] == "heading")
+        .map(|row| row["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        headings,
+        ["Learn. Build. Grow with APK.", "Fullstack training"]
+    );
+    client.cancel().await.unwrap();
+}

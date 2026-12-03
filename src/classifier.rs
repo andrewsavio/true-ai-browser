@@ -321,6 +321,9 @@ impl<'a> VisibleTree<'a> {
                 NodeKind::Text(content) => {
                     append_bounded(&mut text, content, false);
                 }
+                _ if node_tag(dom, id) == Some("br") => {
+                    append_bounded(&mut text, " ", false);
+                }
                 _ if node_tag(dom, id) == Some("img") => {
                     if let Some(alt) = dom.attribute(id, "alt") {
                         append_bounded(&mut text, alt, true);

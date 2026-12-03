@@ -369,11 +369,23 @@ impl BrowserTools {
                 .any(|node| node.id == plan[0].node && can_click(node))
             && let Ok(Some(href)) = self.session.target_href(plan[0].node).await
         {
-            let url = current_url.join(&href);
-            return match url {
-                Ok(url) => self.navigate(url).await,
-                Err(_) => ToolReply::error("invalid_arguments"),
+            let Ok(url) = current_url.join(&href) else {
+                return ToolReply::error("invalid_arguments");
             };
+            if url.fragment().is_some() {
+                let mut source = current_url.clone();
+                source.set_fragment(None);
+                let mut destination = url.clone();
+                destination.set_fragment(None);
+                if source == destination {
+                    self.refs.clear();
+                    self.page = PageState::Loaded(url);
+                    return ToolReply::ok(json!({
+                        "status":"ok", "snapshot_required":true, "same_document":true
+                    }));
+                }
+            }
+            return self.navigate(url).await;
         }
 
         self.refs.clear();
