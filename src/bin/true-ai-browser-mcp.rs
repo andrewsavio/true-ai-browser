@@ -1,10 +1,8 @@
 use std::env;
 
-use true_ai_browser::mcp_server::serve_stdio;
-use true_ai_browser::tools::{BrowserTools, NavigationPolicy};
-use true_ai_browser::{
-    BrowserClient, BrowserError, BrowserSession, ClientConfig, IsolatePool, IsolatePoolConfig,
-};
+use true_ai_browser::mcp_server::{McpBrowser, serve_stdio};
+use true_ai_browser::tools::NavigationPolicy;
+use true_ai_browser::{BrowserClient, BrowserError, ClientConfig, IsolatePoolConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), BrowserError> {
@@ -28,9 +26,8 @@ async fn main() -> Result<(), BrowserError> {
             _ => return Err(BrowserError::config("unrecognized MCP server argument")),
         }
     }
-    let pool = IsolatePool::new(IsolatePoolConfig::default()).await?;
     let client = BrowserClient::new(ClientConfig::default(), &[])?;
-    let session = BrowserSession::new(&pool, client).await?;
-    serve_stdio(BrowserTools::new(session, policy)).await?;
+    let browser = McpBrowser::new(client, IsolatePoolConfig::default(), policy).await?;
+    serve_stdio(browser.open().await?).await?;
     Ok(())
 }

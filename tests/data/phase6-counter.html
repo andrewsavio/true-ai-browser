@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Inventory</title>
+<button id="add">Add item</button>
+<output id="count">Items: 0</output>
+<script>
+  let count = 0;
+  document.getElementById("add").addEventListener("click", () => {
+    document.getElementById("count").textContent = "Items: " + ++count;
+  });
+</script>
+</html>

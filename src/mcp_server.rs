@@ -5,11 +5,41 @@ use std::io;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 
+use crate::tools::NavigationPolicy;
 use crate::tools::{BrowserTools, TOOL_NAMES, tool_list};
+use crate::{BrowserClient, BrowserSession, IsolatePool, IsolatePoolConfig, Result};
 
 const CURRENT_PROTOCOL: &str = "2025-11-25";
 const SUPPORTED_PROTOCOLS: &[&str] = &[CURRENT_PROTOCOL, "2025-06-18", "2025-03-26"];
 const MAX_REQUEST_BYTES: usize = 64 * 1024;
+
+/// Shared engine resources for independent MCP connections in one process.
+#[derive(Clone)]
+pub struct McpBrowser {
+    pool: IsolatePool,
+    client: BrowserClient,
+    policy: NavigationPolicy,
+}
+
+impl McpBrowser {
+    pub async fn new(
+        client: BrowserClient,
+        isolates: IsolatePoolConfig,
+        policy: NavigationPolicy,
+    ) -> Result<Self> {
+        Ok(Self {
+            pool: IsolatePool::new(isolates).await?,
+            client,
+            policy,
+        })
+    }
+
+    /// Lease one session. The caller provides a separate stream for each session.
+    pub async fn open(&self) -> Result<BrowserTools> {
+        let session = BrowserSession::new(&self.pool, self.client.clone()).await?;
+        Ok(BrowserTools::new(session, self.policy.clone()))
+    }
+}
 
 #[derive(Default, PartialEq, Eq)]
 enum Lifecycle {

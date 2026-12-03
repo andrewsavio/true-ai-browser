@@ -1,6 +1,7 @@
 //! Snapshot-scoped action references.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Value, json};
 
@@ -10,9 +11,10 @@ use crate::snapshot::SemanticSnapshot;
 use crate::token_counter::count_tokens;
 use crate::{BrowserError, Result};
 
+static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
+
 #[derive(Default)]
 pub(crate) struct RefManager {
-    generation: u64,
     stamp: Option<(u64, u64)>,
     targets: HashMap<String, NodeId>,
 }
@@ -32,10 +34,12 @@ impl RefManager {
 
     pub(crate) fn issue(&mut self, snapshot: &SemanticSnapshot, context: usize) -> Result<Value> {
         self.clear();
-        self.generation = self
-            .generation
-            .checked_add(1)
-            .ok_or_else(|| BrowserError::invalid_input("reference generations exhausted"))?;
+        #[allow(deprecated, reason = "fetch_update supports the Rust 1.88 minimum")]
+        let generation = NEXT_GENERATION
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+                current.checked_add(1)
+            })
+            .map_err(|_| BrowserError::invalid_input("reference generations exhausted"))?;
         let encoded = snapshot.encode(context)?;
         let mut payload: Value = serde_json::from_str(&encoded.json)?;
         let mut candidates = HashMap::new();
@@ -49,7 +53,7 @@ impl RefManager {
             let Some(id) = node_id(row).filter(|id| available.contains(id)) else {
                 continue;
             };
-            let reference = format!("r{}_{}", self.generation, index);
+            let reference = format!("r{generation:x}_{index:x}");
             row["ref"] = json!(reference);
             candidates.insert(reference, id);
         }

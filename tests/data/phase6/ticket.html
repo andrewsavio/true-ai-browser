@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Support ticket</title>
+<main>
+  <label for="subject">Subject</label><input id="subject">
+  <button id="save">Save draft</button>
+  <output id="result">Draft not saved</output>
+</main>
+<script>
+  const subject = document.getElementById("subject");
+  const result = document.getElementById("result");
+  document.getElementById("save").addEventListener("click", () => {
+    result.textContent = "Draft saved: " + subject.value;
+  });
+</script>
