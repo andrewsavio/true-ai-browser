@@ -6,6 +6,7 @@ use url::Url;
 use crate::dom::{DocumentSummary, Dom, Mutation, Node, NodeId};
 use crate::isolate_pool::{IsolatePool, Lease};
 use crate::network_bridge::NetworkBridge;
+use crate::snapshot::SemanticSnapshot;
 use crate::{BrowserClient, BrowserError, Result};
 
 const MAX_PAGE_SCRIPTS: usize = 64;
@@ -113,6 +114,13 @@ impl BrowserSession {
     pub async fn document(&self) -> Result<DocumentSummary> {
         self.lease()?
             .call(|runtime| Ok(runtime.dom()?.summary()))
+            .await
+    }
+
+    /// Capture the current document as a sanitized semantic tree.
+    pub async fn semantic_snapshot(&self) -> Result<SemanticSnapshot> {
+        self.lease()?
+            .call(|runtime| Ok(SemanticSnapshot::capture(runtime.dom()?)))
             .await
     }
 

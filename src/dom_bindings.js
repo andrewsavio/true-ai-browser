@@ -19,7 +19,7 @@
         if (id === null) return null;
         if (wrappers.has(id)) return wrappers.get(id);
         const kind = call("node", id).type;
-        const type = kind === 1 ? Element : kind === 9 ? Document : Node;
+        const type = kind === 1 ? Element : kind === 9 ? Document : kind === 11 ? DocumentFragment : Node;
         const node = new type(token, id);
         wrappers.set(id, node);
         return node;
@@ -122,6 +122,8 @@
         get value() { return this.getAttribute("value") ?? ""; }
         set value(value) { this.setAttribute("value", value); }
         get content() { return wrap(meta(this).content); }
+        get shadowRoot() { return wrap(meta(this).shadow); }
+        attachShadow(options) { return wrap(call("attachShadow", idOf(this), String(options?.mode))); }
         getAttribute(name) { return call("attribute", idOf(this), String(name)); }
         hasAttribute(name) { return this.getAttribute(name) !== null; }
         setAttribute(name, value) { call("setAttribute", idOf(this), String(name), String(value)); }
@@ -129,6 +131,11 @@
         querySelector(selector) { return query(this, selector)[0] ?? null; }
         querySelectorAll(selector) { return query(this, selector); }
         click() { this.dispatchEvent(new Event("click", { bubbles: true, cancelable: true })); }
+    }
+
+    class DocumentFragment extends Node {
+        querySelector(selector) { return query(this, selector)[0] ?? null; }
+        querySelectorAll(selector) { return query(this, selector); }
     }
 
     class Document extends Node {
@@ -156,6 +163,7 @@
         Node: { value: Node },
         Element: { value: Element },
         Document: { value: Document },
+        DocumentFragment: { value: DocumentFragment },
     });
 })(globalThis.__trueAiDom);
 delete globalThis.__trueAiDom;

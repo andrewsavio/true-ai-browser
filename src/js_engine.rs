@@ -256,6 +256,14 @@ fn call_dom(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments) -> Re
             Ok(Value::Null)
         }
         "node" => node_metadata(dom, node(0)?),
+        "attachShadow" => {
+            let open = match text(1)? {
+                "open" => true,
+                "closed" => false,
+                _ => return Err(bridge_error()),
+            };
+            Ok(json!(dom.attach_shadow(node(0)?, open)?))
+        }
         _ => Err(bridge_error()),
     }
 }
@@ -280,9 +288,14 @@ fn node_metadata(dom: &Dom, id: NodeId) -> Result<Value> {
             },
         ),
     };
-    Ok(
-        json!({ "type": kind, "name": name, "parent": node.parent, "children": node.children, "content": node.template_content }),
-    )
+    let shadow = node
+        .shadow_root
+        .filter(|root| root.open)
+        .map(|root| root.id);
+    Ok(json!({
+        "type": kind, "name": name, "parent": node.parent,
+        "children": node.children, "content": node.template_content, "shadow": shadow
+    }))
 }
 
 fn bridge_error() -> BrowserError {

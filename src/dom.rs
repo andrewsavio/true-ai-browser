@@ -1,6 +1,7 @@
 //! HTML5 tree construction and a small, mutation-tracked DOM for headless sessions.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use html5ever::tendril::TendrilSink;
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
@@ -11,6 +12,7 @@ use crate::{BrowserError, Result};
 const MAX_NODES: usize = 200_000;
 const MAX_MUTATIONS: usize = 2_048;
 const HTML_NS: &str = "http://www.w3.org/1999/xhtml";
+static NEXT_DOCUMENT_ID: AtomicU64 = AtomicU64::new(1);
 
 pub type NodeId = usize;
 
@@ -49,6 +51,14 @@ pub struct Node {
     pub parent: Option<NodeId>,
     pub children: Vec<NodeId>,
     pub template_content: Option<NodeId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_root: Option<ShadowRoot>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ShadowRoot {
+    pub id: NodeId,
+    pub open: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -70,6 +80,10 @@ pub enum Change {
     Text {
         node: NodeId,
     },
+    ShadowAttached {
+        host: NodeId,
+        root: NodeId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -86,7 +100,9 @@ pub struct DocumentSummary {
 }
 
 pub struct Dom {
+    document_id: u64,
     nodes: Vec<Node>,
+    shadow_hosts: HashMap<NodeId, NodeId>,
     mutations: VecDeque<Mutation>,
     sequence: u64,
 }
@@ -103,7 +119,9 @@ impl Dom {
     pub fn parse(html: &str) -> Result<Self> {
         let parsed = html5ever::parse_document(RcDom::default(), Default::default()).one(html);
         let mut dom = Self {
+            document_id: NEXT_DOCUMENT_ID.fetch_add(1, Ordering::Relaxed),
             nodes: Vec::new(),
+            shadow_hosts: HashMap::new(),
             mutations: VecDeque::new(),
             sequence: 0,
         };
@@ -178,6 +196,26 @@ impl Dom {
 
     pub fn node(&self, id: NodeId) -> Option<&Node> {
         self.nodes.get(id)
+    }
+
+    pub fn document_id(&self) -> u64 {
+        self.document_id
+    }
+
+    pub fn attach_shadow(&mut self, host: NodeId, open: bool) -> Result<NodeId> {
+        let node = self.require(host)?;
+        if !matches!(&node.kind, NodeKind::Element { namespace, .. } if namespace == HTML_NS)
+            || node.shadow_root.is_some()
+        {
+            return Err(BrowserError::invalid_input(
+                "shadow root requires an HTML element without a root",
+            ));
+        }
+        let root = self.push(NodeKind::Fragment, None)?;
+        self.shadow_hosts.insert(root, host);
+        self.nodes[host].shadow_root = Some(ShadowRoot { id: root, open });
+        self.record(Change::ShadowAttached { host, root });
+        Ok(root)
     }
 
     pub fn summary(&self) -> DocumentSummary {
@@ -416,7 +454,9 @@ impl Dom {
                     "cannot append an ancestor to its descendant",
                 ));
             }
-            ancestor = self.nodes[id].parent;
+            ancestor = self.nodes[id]
+                .parent
+                .or_else(|| self.shadow_hosts.get(&id).copied());
         }
         self.remove(child)?;
         self.nodes[child].parent = Some(parent);
@@ -490,6 +530,7 @@ impl Dom {
             parent,
             children: Vec::new(),
             template_content: None,
+            shadow_root: None,
         });
         Ok(id)
     }

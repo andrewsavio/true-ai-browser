@@ -23,7 +23,7 @@ jobs:
             choco install nasm --yes --no-progress
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Run engine tests and both demos
+      - name: Run engine tests and demos
         shell: pwsh
         env:
           CMAKE_GENERATOR: Ninja
@@ -34,3 +34,5 @@ jobs:
           cargo run --locked --example phase1_poc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo run --locked --example phase2_poc -- --proof-html target/phase2-proof.html
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --locked --example phase3_poc -- --proof-html target/phase3-proof.html

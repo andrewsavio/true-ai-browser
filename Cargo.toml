@@ -46,9 +46,14 @@ html5ever = "0.40.1"
 markup5ever_rcdom = "0.40.1"
 encoding_rs = "0.8.44"
 v8 = "158.0.0"
+tiktoken-rs = "0.12.1"
+postcard = { version = "1.2.0", default-features = false, features = ["alloc"] }
+regex = "1.13.2"
+unicode-normalization = "0.1.26"
 
 [target.'cfg(windows)'.dependencies]
 rustls-native-certs = "0.8"
+windows = { version = "0.62", features = ["Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams", "Win32_System_WinRT"] }
 
 [dev-dependencies]
 # Uses default `ring` + `pem` backend (avoids aws-lc-rs linker conflicts with boring-sys)
