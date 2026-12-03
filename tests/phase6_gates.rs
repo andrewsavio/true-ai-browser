@@ -566,3 +566,136 @@ async fn gate_live_agent_integration() {
     );
     print!("{}", String::from_utf8_lossy(&result.stdout));
 }
+
+#[tokio::test]
+async fn practical_read_large_homepage_without_gaps() {
+    let site = MockHttp1Server::spawn_plain().await;
+    let mut html = String::from("<title>Course catalogue</title><main>");
+    for index in 0..120 {
+        html.push_str(&format!("<a href='/contact'>Browse programme {index}</a>"));
+    }
+    html.push_str("<p>Duration is four months</p><footer><p>Contact: courses@example.test</p></footer></main>");
+    route(&site, "/", &html);
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    let preview = snapshot(&client).await;
+    assert_eq!(preview["snapshot"]["truncated"], true);
+    assert_eq!(preview["next_cursor"], "start");
+    let mut cursor = preview["next_cursor"].clone();
+    let mut ids = std::collections::HashSet::new();
+    let mut names = std::collections::HashSet::new();
+    let mut offset = 0;
+    for _ in 0..40 {
+        let page = ok(&client, "browser_snapshot", json!({"page_cursor":cursor})).await;
+        assert_eq!(page["node_offset"], offset);
+        assert_eq!(page["snapshot"]["truncated"], false);
+        assert!(
+            true_ai_browser::token_counter::count_tokens(&page["snapshot"].to_string()) <= 1500
+        );
+        for node in rows(&page) {
+            assert!(ids.insert(node["id"].as_u64().unwrap()));
+            if let Some(name) = node["name"].as_str() {
+                names.insert(name.to_owned());
+            }
+        }
+        offset += rows(&page).len();
+        cursor = page["next_cursor"].clone();
+        if cursor.is_null() {
+            break;
+        }
+    }
+    assert!(cursor.is_null());
+    for index in 0..120 {
+        assert!(names.contains(&format!("Browse programme {index}")));
+    }
+    assert!(names.contains("Duration is four months"));
+    assert!(names.contains("Contact: courses@example.test"));
+    client.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn practical_paging_expires_after_mutation_and_navigation() {
+    let site = MockHttp1Server::spawn_plain().await;
+    let html = format!(
+        "{COUNTER}{}",
+        "<p>More catalogue information</p>".repeat(65)
+    );
+    route(&site, "/", &html);
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    let page = ok(&client, "browser_snapshot", json!({"page_cursor":"start"})).await;
+    let cursor = page["next_cursor"].as_str().unwrap();
+    ok(
+        &client,
+        "browser_click",
+        json!({"ref":reference(&page, "Add item")}),
+    )
+    .await;
+    assert_eq!(
+        tool(
+            &client,
+            "browser_snapshot",
+            json!({"page_cursor":cursor}),
+            true
+        )
+        .await["code"],
+        "stale_cursor"
+    );
+    let page = ok(&client, "browser_snapshot", json!({"page_cursor":"start"})).await;
+    assert_eq!(status(&page), "Items: 1");
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    assert_eq!(
+        tool(
+            &client,
+            "browser_snapshot",
+            json!({"page_cursor":page["next_cursor"]}),
+            true
+        )
+        .await["code"],
+        "stale_cursor"
+    );
+    client.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn practical_paging_respects_handoff_and_tiny_budgets() {
+    let site = MockHttp1Server::spawn_plain().await;
+    route(
+        &site,
+        "/",
+        "<title>Catalogue</title><p>Practical course information</p>",
+    );
+    route(&site, "/password.html", PASSWORD);
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    assert_eq!(
+        tool(
+            &client,
+            "browser_snapshot",
+            json!({"page_cursor":"start","remaining_context_tokens":1}),
+            true
+        )
+        .await["code"],
+        "snapshot_unavailable"
+    );
+    let page = ok(&client, "browser_snapshot", json!({"page_cursor":"start"})).await;
+    assert!(page["next_cursor"].is_null());
+    tool(
+        &client,
+        "browser_navigate",
+        json!({"url":format!("{}/password.html",site.base_url())}),
+        false,
+    )
+    .await;
+    let handoff = tool(
+        &client,
+        "browser_snapshot",
+        json!({"page_cursor":"start"}),
+        false,
+    )
+    .await;
+    assert_eq!(handoff["status"], "human_handoff");
+    assert!(handoff.get("snapshot").is_none());
+    assert!(handoff.get("next_cursor").is_none());
+    client.cancel().await.unwrap();
+}

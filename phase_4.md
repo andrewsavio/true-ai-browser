@@ -41,12 +41,22 @@ Use `browser_navigate` with `http://127.0.0.1:8000/phase2_poc_fixture.html`. Cal
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `browser_navigate` | `url` | Loads an allowed HTML page and requests a fresh snapshot. |
-| `browser_snapshot` | Optional `remaining_context_tokens` | Returns the token-budgeted semantic tree and its current action refs. |
+| `browser_snapshot` | Optional `remaining_context_tokens` and `page_cursor` | Returns the token-budgeted semantic tree and its current action refs. |
 | `browser_click` | `ref` | Dispatches a click or follows an allowed HTML link. |
 | `browser_type` | `ref`, `text` | Replaces text in a supported HTML input or textarea and dispatches input and change events. |
 | `browser_batch` | One to five `actions` with `action` set to `click` or `type` | Runs document-local actions and returns one net diff. |
 
 Literal loopback addresses are available by default. Operators can add HTTP(S) origins with repeated `--allow-origin URL` arguments. Each load stays on its requested origin through redirects. Page scripts are off by default. The `--trust-loopback-scripts` flag enables trusted scripts on literal loopback addresses. Clicks on supported controls dispatch DOM events. Built-in form submission, full browser editing behaviors, and a visual interface are outside this phase.
+
+### Read a large page
+
+When a preview returns `next_cursor: "start"`, call `browser_snapshot` with `{"page_cursor":"start"}`. This starts a document-order scan from the beginning. Pass each returned `next_cursor` as the next call's `page_cursor` until it is null. The snapshot token ceiling applies to each page, and action references are valid only for the latest snapshot. If navigation or mutation invalidates a cursor, restart with `"start"`. Paged replies cover semantic DOM nodes. Canvas OCR remains available through the regular snapshot.
+
+The practical MCP regressions exercise large-page coverage, cursor expiry, tight token budgets, and protected-page handoff.
+
+```powershell
+cargo test --locked --test phase6_gates practical_
+```
 
 ## MCP compliance
 

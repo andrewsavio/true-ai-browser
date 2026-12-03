@@ -63,6 +63,16 @@ impl SemanticSnapshot {
         &self.nodes
     }
 
+    pub(crate) fn node_window(&self, offset: usize, count: usize) -> Self {
+        Self {
+            document_id: self.document_id,
+            revision: self.revision,
+            page: self.page.clone(),
+            nodes: self.nodes[offset..offset + count].to_vec(),
+            ocr: Vec::new(),
+        }
+    }
+
     pub fn handoff(&self) -> Option<Handoff> {
         self.page
             .flags
