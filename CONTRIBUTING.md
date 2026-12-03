@@ -1,5 +1,11 @@
 # Developer guide
 
+## Community testing
+
+Start with the [MCP demo](poc/phase4poc.md) or the [browser comparison](poc/browser-head-to-head.md). For a public website, choose an ordinary read-only task. For tasks that change state, use a local fixture or a system you own. Submit one [browser test report](https://github.com/andrewsavio/true-ai-browser/issues/new?template=browser-test.yml) per reproducible result.
+
+Fork the repository for proposed changes and open a pull request for maintainer review. External-contributor workflows require approval. Maintainers inspect changes to workflow files, dependencies, and network behavior before approving runs. [Private security reporting](SECURITY.md)
+
 ## Windows setup
 
 The verified build target is Windows x64 with the MSVC toolchain. The source uses Rust 2024 edition and declares Rust 1.88 as its minimum. The Phase 1 sign-off ran on Rust 1.100.1.

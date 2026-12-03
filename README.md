@@ -49,6 +49,7 @@ All six phases have runnable proofs of concept and test reports.
 
 The [four-site MCP field test](poc/real-site-mcp.md) records live results, browser fixes, and remaining interaction limits.
 The [Lightpanda and Chromium comparison](poc/browser-head-to-head.md) shows task completion, latency, and reproducible compatibility gaps.
+Want to help verify another workflow? See [community testing](CONTRIBUTING.md#community-testing).
 
 | Phase | What to explore | Demo | Results |
 | --- | --- | --- | --- |

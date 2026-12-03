@@ -1,0 +1,28 @@
+name: Browser test report
+description: Share a reproducible workflow result for True AI Browser
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for ordinary compatibility and performance reports. Report security issues [privately](https://github.com/andrewsavio/true-ai-browser/security/advisories/new). Redact credentials, private URLs, and personal data.
+  - type: input
+    id: version
+    attributes:
+      label: Commit and environment
+      description: Include the True AI Browser commit, OS, and agent or MCP client used.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a public read-only page, an owned demo, or a loopback fixture. Include the relevant MCP calls or exact demo command.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Expected and observed result
+      description: Include the first unexpected response and a short, redacted excerpt when it helps.
+    validations:
+      required: true
