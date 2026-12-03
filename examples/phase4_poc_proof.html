@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>True AI Browser | Phase 4 proof</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #172529; background: #f0f1ec; font: 17px/1.5 'Segoe UI', sans-serif; }
+  main { max-width: 1050px; margin: 0 auto; padding: 46px 44px 40px; }
+  header { display: flex; justify-content: space-between; align-items: start; gap: 20px; }
+  .project { font-weight: 700; color: #2f5b50; }
+  h1 { font-size: 50px; line-height: 1.08; letter-spacing: -.035em; margin: 7px 0 11px; }
+  p { margin: 0; }
+  .pass { background: #d3eadb; color: #194a31; padding: 7px 15px; border-radius: 4px; font-weight: 700; }
+  dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 29px 0 0; }
+  dl div { border-top: 2px solid #55776a; padding: 13px 0 0; }
+  dt { font-size: 14px; color: #45605a; }
+  dd { margin: 4px 0 0; font: 700 25px/1.35 Consolas, monospace; }
+  .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 25px 0 18px; }
+  section { padding: 18px 21px; background: #fafbf8; border: 1px solid #c9d5ce; border-radius: 5px; }
+  .result { background: #dcece1; border-color: #b4cdbc; }
+  h2 { font-size: 15px; font-weight: 600; color: #45605a; margin: 0 0 6px; }
+  section p { font: 700 25px/1.35 Consolas, monospace; }
+  .detail { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #c9d5ce; }
+  code { font: 600 16px/1.5 Consolas, monospace; }
+  footer { margin-top: 24px; color: #f4f7f5; background: #1c3e35; padding: 13px 17px; border-radius: 4px; }
+  @media (max-width: 660px) {
+    main { padding: 27px 20px; }
+    h1 { font-size: 34px; }
+    dl, .comparison { grid-template-columns: 1fr; }
+  }
+</style>
+<main>
+  <header>
+    <div>
+      <div class="project">True AI Browser</div>
+      <h1>Phase 4 proof of concept</h1>
+      <p>Verified tool calls from the official Rust MCP client over stdio.</p>
+    </div>
+    <span class="pass">Verified</span>
+  </header>
+  <dl>
+    <div><dt>Tools discovered</dt><dd><!-- VALUE --></dd></div>
+    <div><dt>Batch actions completed</dt><dd><!-- VALUE --></dd></div>
+    <div><dt>Net diffs returned</dt><dd><!-- VALUE --></dd></div>
+  </dl>
+  <div class="comparison">
+    <section><h2>Counter before batch</h2><p><!-- VALUE --></p></section>
+    <section class="result"><h2>Counter after batch</h2><p><!-- VALUE --></p></section>
+  </div>
+  <div class="detail"><p>Previous action ref rejected</p><code><!-- VALUE --></code></div>
+  <div class="detail"><p>Human handoff reason</p><code><!-- VALUE --></code></div>
+  <footer><code>cargo run --locked --example phase4_poc</code></footer>
+</main>

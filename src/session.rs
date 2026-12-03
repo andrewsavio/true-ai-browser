@@ -3,7 +3,8 @@
 use serde_json::Value;
 use url::Url;
 
-use crate::dom::{DocumentSummary, Dom, Mutation, Node, NodeId};
+use crate::dom::{DocumentSummary, Dom, Mutation, Node, NodeId, NodeKind};
+use crate::handoff::{self, HandoffReason};
 use crate::isolate_pool::{IsolatePool, Lease};
 use crate::network_bridge::NetworkBridge;
 use crate::snapshot::SemanticSnapshot;
@@ -56,11 +57,32 @@ impl BrowserSession {
 
     #[tracing::instrument(skip_all, name = "browser.navigate")]
     pub async fn navigate(&mut self, url: &str) -> Result<Navigation> {
+        self.navigate_internal(url, None).await
+    }
+
+    pub(crate) async fn navigate_for_tools(
+        &mut self,
+        url: &str,
+        trusted_scripts: bool,
+    ) -> Result<Navigation> {
+        self.navigate_internal(url, Some(trusted_scripts)).await
+    }
+
+    async fn navigate_internal(
+        &mut self,
+        url: &str,
+        tool_policy: Option<bool>,
+    ) -> Result<Navigation> {
         let lease = self.lease()?;
-        let (url, dom) = self.network.document(url).await?;
-        let scripts = match self.script_policy {
-            ScriptPolicy::Disabled => Vec::new(),
-            ScriptPolicy::TrustedSameOrigin => dom.page_scripts(),
+        let (url, dom) = self.network.document(url, tool_policy.is_some()).await?;
+        let scripts_enabled = tool_policy.map_or(
+            self.script_policy == ScriptPolicy::TrustedSameOrigin,
+            |trusted| trusted && handoff::required(&dom).is_none(),
+        );
+        let scripts = if scripts_enabled {
+            dom.page_scripts()
+        } else {
+            Vec::new()
         };
         if scripts.len() > MAX_PAGE_SCRIPTS {
             return Err(BrowserError::invalid_input(
@@ -93,6 +115,9 @@ impl BrowserSession {
                     }
                 }
             }
+            if tool_policy.is_some() && self.handoff().await?.is_some() {
+                break;
+            }
         }
         Ok(Navigation {
             url,
@@ -121,6 +146,65 @@ impl BrowserSession {
     pub async fn semantic_snapshot(&self) -> Result<SemanticSnapshot> {
         self.lease()?
             .call(|runtime| Ok(SemanticSnapshot::capture(runtime.dom()?)))
+            .await
+    }
+
+    pub(crate) async fn handoff(&self) -> Result<Option<HandoffReason>> {
+        self.lease()?
+            .call(|runtime| Ok(handoff::required(runtime.dom()?)))
+            .await
+    }
+
+    pub(crate) async fn target_href(&self, id: NodeId) -> Result<Option<String>> {
+        self.lease()?.call(move |runtime| {
+            let dom = runtime.dom()?;
+            let node = dom.require(id)?;
+            if matches!(&node.kind, NodeKind::Element { name, namespace, .. }
+                if namespace == "http://www.w3.org/1999/xhtml" && matches!(name.as_str(), "a" | "area"))
+            {
+                return Ok(dom.attribute(id, "href").map(str::to_owned));
+            }
+            Ok(None)
+        }).await
+    }
+
+    pub(crate) async fn accepts_text(&self, id: NodeId) -> Result<bool> {
+        self.lease()?
+            .call(move |runtime| {
+                let dom = runtime.dom()?;
+                let node = dom.require(id)?;
+                let NodeKind::Element {
+                    name, namespace, ..
+                } = &node.kind
+                else {
+                    return Ok(false);
+                };
+                if namespace != "http://www.w3.org/1999/xhtml"
+                    || dom.attribute(id, "readonly").is_some()
+                    || dom
+                        .attribute(id, "aria-readonly")
+                        .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+                {
+                    return Ok(false);
+                }
+                Ok(name == "textarea"
+                    || name == "input"
+                        && matches!(
+                            dom.attribute(id, "type")
+                                .unwrap_or("text")
+                                .to_ascii_lowercase()
+                                .as_str(),
+                            "text" | "search" | "url" | "tel" | "email"
+                        ))
+            })
+            .await
+    }
+
+    pub(crate) async fn interact(&mut self, id: NodeId, text: Option<&str>) -> Result<()> {
+        let text = serde_json::to_string(&text)?;
+        let expression = format!("globalThis.__trueAiInput({id},{text})");
+        self.lease()?
+            .call(move |runtime| runtime.evaluate(&expression, false).map(|_| ()))
             .await
     }
 

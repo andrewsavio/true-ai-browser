@@ -19,8 +19,14 @@ impl NetworkBridge {
         Self { client }
     }
 
-    pub(crate) async fn document(&self, url: &str) -> Result<(Url, Dom)> {
-        let response = self.client.get(url).await?;
+    pub(crate) async fn document(&self, url: &str, same_origin: bool) -> Result<(Url, Dom)> {
+        let response = if same_origin {
+            let url = Url::parse(url)?;
+            let origin = url.origin();
+            self.client.get_on_origin(url, origin).await?
+        } else {
+            self.client.get(url).await?
+        };
         let content_type = response
             .headers
             .get(CONTENT_TYPE)

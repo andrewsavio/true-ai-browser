@@ -648,6 +648,10 @@ fn captcha(dom: &Dom, id: NodeId, tag: &str) -> bool {
     })
 }
 
+pub(crate) fn is_captcha_marker(dom: &Dom, id: NodeId) -> bool {
+    node_tag(dom, id).is_some_and(|tag| captcha(dom, id, tag))
+}
+
 fn html_tag(kind: &NodeKind) -> Option<&str> {
     match kind {
         NodeKind::Element {

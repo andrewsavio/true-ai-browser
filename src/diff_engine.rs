@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 use crate::classifier::{PageSemantics, SemanticNode};
 use crate::dom::NodeId;
@@ -20,6 +19,12 @@ pub struct BinaryDiff(Vec<u8>);
 pub enum SnapshotDiff {
     Reset(SemanticSnapshot),
     Delta(Delta),
+}
+
+#[derive(Serialize)]
+struct WireDiff {
+    untrusted_page_data: bool,
+    diff: SnapshotDiff,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,10 +84,10 @@ impl BinaryDiff {
 
     /// Serializes page-derived strings only inside a marked envelope.
     pub fn to_json(&self) -> Result<String> {
-        Ok(serde_json::to_string(&json!({
-            "untrusted_page_data": true,
-            "diff": self.decode()?,
-        }))?)
+        Ok(serde_json::to_string(&WireDiff {
+            untrusted_page_data: true,
+            diff: self.decode()?,
+        })?)
     }
 
     pub fn apply(&self, before: &SemanticSnapshot) -> Result<SemanticSnapshot> {

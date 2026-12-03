@@ -1,6 +1,6 @@
 # True AI Browser
 
-A Rust project building a headless browser engine for AI agents. **Phases 1 through 3 are complete.** The core combines certificate-verified HTTP transport, V8-backed browser sessions, and token-budgeted semantic snapshots.
+A Rust project building a headless browser engine for AI agents. **Phases 1 through 4 are complete.** The core combines certificate-verified HTTP transport, V8-backed browser sessions, token-budgeted semantic snapshots, and an MCP tool server.
 
 ## Run the proof of concept
 
@@ -29,6 +29,15 @@ The [Phase 3 proof of concept](poc/phase3poc.md) includes a runnable snapshot de
 cargo run --locked --example phase3_poc
 ~~~
 
+## Connect an MCP client
+
+The [Phase 4 proof of concept](poc/phase4poc.md) includes a runnable MCP demo and a screenshot of the verified run. The [Phase 4 report](phase_4.md) documents stdio configuration, ref expiry, and the five gates.
+
+~~~powershell
+cargo build --locked --bin true-ai-browser-mcp
+cargo run --locked --example phase4_poc
+~~~
+
 ## What Phase 1 proved
 
 | Check | Local Windows result |
@@ -48,7 +57,3 @@ These measurements come from local debug-build fixtures. The memory figure inclu
 - **Request policy.** Proxy failover occurs during tunnel setup. Transport failures after sending are returned directly to the caller. Cross-origin redirects strip explicit credentials by default and response collection and decompression enforce byte limits.
 
 See the [code map and contribution guide](CONTRIBUTING.md) to jump into the implementation.
-
-## Roadmap
-
-The next milestone is an MCP interface for external AI agents.

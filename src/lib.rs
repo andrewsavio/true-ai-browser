@@ -4,19 +4,24 @@
 //! proxy routes, a bounded connection pool, and request/response hooks.
 //! Browser sessions build a DOM and can run trusted JavaScript in an isolated context.
 
+mod batch;
 pub mod classifier;
 pub mod config;
 pub mod diff_engine;
 pub mod dom;
 pub mod error;
+mod handoff;
 pub mod isolate_pool;
 mod js_engine;
+pub mod mcp_server;
 pub mod network_bridge;
 pub mod ocr_fallback;
 pub mod persona;
+mod ref_manager;
 pub mod session;
 pub mod snapshot;
 pub mod token_counter;
+pub mod tools;
 
 pub mod fingerprint;
 pub mod headers;

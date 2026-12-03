@@ -36,3 +36,5 @@ jobs:
           cargo run --locked --example phase2_poc -- --proof-html target/phase2-proof.html
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo run --locked --example phase3_poc -- --proof-html target/phase3-proof.html
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --locked --example phase4_poc -- --proof-html target/phase4-proof.html

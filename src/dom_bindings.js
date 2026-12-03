@@ -155,7 +155,19 @@
 
     const document = new Document(token, 0);
     wrappers.set(0, document);
+    function interact(id, text) {
+        const element = wrap(id);
+        if (!(element instanceof Element)) throw new TypeError("Expected an element");
+        if (text === null) {
+            element.click();
+            return;
+        }
+        element.value = text;
+        element.dispatchEvent(new Event("input", { bubbles: true }));
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     Object.defineProperties(globalThis, {
+        __trueAiInput: { value: interact },
         document: { value: document, enumerable: true },
         window: { value: globalThis },
         self: { value: globalThis },

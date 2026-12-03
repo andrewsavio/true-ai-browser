@@ -34,6 +34,7 @@ The environment script reports which tools it found. If LLVM is installed in a c
 | V8 worker ownership and JavaScript bindings | [src/isolate_pool.rs](src/isolate_pool.rs), [src/js_engine.rs](src/js_engine.rs), [src/dom_bindings.js](src/dom_bindings.js) |
 | DOM roles, accessible names, and page-text redaction | [src/classifier.rs](src/classifier.rs) |
 | Agent token budgets, binary diffs, and visual fallback | [src/snapshot.rs](src/snapshot.rs), [src/token_counter.rs](src/token_counter.rs), [src/diff_engine.rs](src/diff_engine.rs), [src/ocr_fallback.rs](src/ocr_fallback.rs) |
+| MCP stdio protocol, browser tools, and action lifetimes | [src/mcp_server.rs](src/mcp_server.rs), [src/tools.rs](src/tools.rs), [src/ref_manager.rs](src/ref_manager.rs), [src/batch.rs](src/batch.rs) |
 
 ## Checking changes
 
@@ -44,3 +45,4 @@ The environment script reports which tools it found. If LLVM is installed in a c
 - The packet capture is opt-in and needs Chrome, Wireshark, and Npcap. See the [Phase 1 report](phase_1.md#reproduce-on-windows). Build output, captures, and local credentials belong outside version control.
 - For DOM and JavaScript changes, run `cargo test --locked --test phase2_gates -- --nocapture --test-threads=1`. The opt-in [public HTML corpus](phase_2.md#reproduce-the-gates) exercises parsing with page scripts disabled.
 - For perception changes, run the [Phase 3 snapshot demo](poc/phase3poc.md) and `cargo test --locked --test phase3_gates -- --nocapture --test-threads=1`. The [Phase 3 report](phase_3.md#reproduce-the-gates) also provides commands for the corpus and real Windows OCR tests.
+- For MCP changes, run the [Phase 4 MCP demo](poc/phase4poc.md) and `cargo test --locked --test phase4_gates -- --nocapture --test-threads=1`. Both use the official Rust MCP client and local fixtures.

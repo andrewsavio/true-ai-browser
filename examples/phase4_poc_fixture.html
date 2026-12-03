@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MCP batch fixture</title>
+<main>
+  <h1>Project checks</h1>
+  <button id="advance">Advance check</button>
+  <output id="count">0</output>
+</main>
+<script>
+  const count = document.getElementById("count");
+  document.getElementById("advance").addEventListener("click", () => {
+    count.textContent = String(Number(count.textContent) + 1);
+  });
+</script>
