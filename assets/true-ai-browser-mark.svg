@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">True AI Browser mark</title>
+  <desc id="desc">A cobalt eye-shaped browser mark with a node at its center.</desc>
+  <defs>
+    <linearGradient id="g" x1="24" y1="28" x2="232" y2="228" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#60a5fa"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="#0b1220"/>
+  <path d="M34 128c27-43 59-64 94-64s67 21 94 64c-27 43-59 64-94 64s-67-21-94-64Z" fill="none" stroke="url(#g)" stroke-width="18" stroke-linejoin="round"/>
+  <circle cx="128" cy="128" r="35" fill="#0b1220" stroke="#93c5fd" stroke-width="12"/>
+  <circle cx="128" cy="128" r="12" fill="#dbeafe"/>
+  <path d="M128 21v30M128 205v30M21 128h30M205 128h30" stroke="#60a5fa" stroke-width="8" stroke-linecap="round" opacity=".8"/>
+</svg>

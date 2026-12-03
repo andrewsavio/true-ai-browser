@@ -1,5 +1,7 @@
 # Developer guide
 
+True AI Browser is a small, policy-first browser runtime for agents. Keep contributions easy to review: prefer a focused change, a local fixture, and a reproducible test over broad abstractions. The [README](README.md) is the public product overview; this guide is the engineering map.
+
 ## Community testing
 
 Start with the [MCP demo](poc/phase4poc.md) or the [browser comparison](poc/browser-head-to-head.md). For a public website, choose an ordinary read-only task. For tasks that change state, use a local fixture or a system you own. Submit one [browser test report](https://github.com/andrewsavio/true-ai-browser/issues/new?template=browser-test.yml) per reproducible result.

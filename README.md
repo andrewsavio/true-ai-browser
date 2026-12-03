@@ -1,8 +1,23 @@
 # True AI Browser
 
+<p align="center">
+  <img src="assets/true-ai-browser-mark.svg" width="104" alt="True AI Browser mark">
+</p>
+
+<p align="center"><strong>A policy-first browser runtime for AI agents.</strong><br>Semantic pages, deterministic actions, and MCP over stdio — without a visual renderer.</p>
+
+<p align="center">
+  <a href="https://github.com/andrewsavio/true-ai-browser/actions/workflows/browser-benchmark.yml"><img src="https://github.com/andrewsavio/true-ai-browser/actions/workflows/browser-benchmark.yml/badge.svg" alt="Browser benchmark"></a>
+  <a href="phase_6.md"><img src="https://img.shields.io/badge/tests-72%20passing-16a34a" alt="72 tests passing"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2563eb.svg" alt="Apache 2.0 license"></a>
+  <a href="https://github.com/andrewsavio/true-ai-browser"><img src="https://img.shields.io/github/stars/andrewsavio/true-ai-browser?style=flat" alt="GitHub stars"></a>
+</p>
+
 **A headless Rust browser engine for AI agents.** It loads web pages, runs trusted JavaScript in V8, and exposes navigation, snapshots, clicks, and form entry through MCP.
 
 [See a verified demo](poc/phase4poc.md) · [Connect an agent](#connect-an-agent) · [Explore the architecture](#architecture) · [Read the benchmarks](phase_6.md)
+
+> **Positioning:** True AI Browser is an agent runtime, not a consumer browser. It optimizes for inspectable state, bounded permissions, reproducible actions, and a small local footprint.
 
 | **15 concurrent sessions** | **27,000 verified interactions** | **5.46 ms local p95** |
 | :---: | :---: | :---: |
@@ -17,6 +32,30 @@ These are measured Windows fixture results. The soak peaked at **126.48 MB** of 
 - **Reads pages within an agent's context budget.** Semantic snapshots expose headings, text, and actionable controls. Pagination lets an agent continue when the preview is truncated.
 - **Acts on the current page.** Agents use snapshot references to click and type. Batches return a single net diff, and stale references are rejected.
 - **Respects site restrictions.** Password and CAPTCHA pages return human handoff. HTTP 401, 403, and 429 stop automation and return a restriction result.
+
+## Why this project
+
+| Capability | True AI Browser | Chromium automation | Lightpanda |
+| --- | --- | --- | --- |
+| Agent-native semantic snapshots | Built in, paginated, reference-safe | Usually assembled by a client layer | Built in |
+| Action safety | Stale-reference rejection, restrictions, human handoff | Depends on framework and policy | Depends on integration |
+| Agent transport | Native MCP stdio server | Via an adapter or remote service | CDP, MCP, and agent integrations |
+| Rendering model | No visual page renderer | Full browser renderer | No visual page renderer |
+| Evidence in this repository | 72 tests, six phase reports, public benchmark workflow | Baseline in our head-to-head fixture | Baseline in our head-to-head fixture |
+
+The table describes architecture and repository evidence, not a universal speed claim. See the [reproducible head-to-head report](poc/browser-head-to-head.md) and the [public benchmark workflow](https://github.com/andrewsavio/true-ai-browser/actions/workflows/browser-benchmark.yml).
+
+## Product map
+
+```mermaid
+flowchart TB
+    Agent[AI agent] -->|MCP stdio| Runtime[True AI Browser]
+    Runtime --> Snapshot[Semantic snapshot]
+    Runtime --> Actions[Click · type · batch]
+    Runtime --> Policy[Origin policy · handoff]
+    Runtime --> Web[HTTPS web pages]
+    Snapshot --> Agent
+```
 
 ## Connect an agent
 
@@ -65,6 +104,14 @@ cargo test --locked -- --test-threads=1
 ```
 
 The standard suite includes the practical pagination regressions. The Phase 6 report lists prerequisites for the opt-in soak, memory comparison, cloud latency comparison, and live-agent test.
+
+## Design direction
+
+The working product name remains **True AI Browser** for compatibility with the repository and MCP binary. A stronger public-facing name to consider is **Aperture** — it suggests a controlled window into the web, is short in commands, and fits the eye/agent visual language. Before renaming, check trademark, domain, package, and GitHub availability. The bundled mark is intentionally a neutral proposal, not a registered logo.
+
+## Presentation references
+
+The README structure and presentation patterns were reviewed against the public READMEs of [Lightpanda Browser](https://github.com/lightpanda-io/browser), [Browserless](https://github.com/browserless/browserless), and [Browser Use](https://github.com/browser-use/browser-use). Those projects are acknowledged as presentation references only; True AI Browser's implementation, test evidence, wording, and logo are maintained independently under this repository's Apache 2.0 license.
 
 ## License
 
