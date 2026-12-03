@@ -1,10 +1,13 @@
 //! Top-level navigation and classic script retrieval through the Phase 1 client.
 
+use std::time::SystemTime;
+
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
-use http::header::CONTENT_TYPE;
+use http::header::{CONTENT_TYPE, RETRY_AFTER};
 use url::Url;
 
 use crate::dom::{Dom, PageScript};
+use crate::request::{Response, is_restriction};
 use crate::{BrowserClient, BrowserError, Result};
 
 const MAX_HTML_BYTES: usize = 8 * 1024 * 1024;
@@ -14,19 +17,52 @@ pub(crate) struct NetworkBridge {
     client: BrowserClient,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct SiteRestriction {
+    pub http_status: u16,
+    pub retry_after_seconds: Option<u64>,
+}
+
+impl SiteRestriction {
+    pub(crate) fn from_response(response: &Response) -> Option<Self> {
+        if !is_restriction(response.status) {
+            return None;
+        }
+        let retry_after_seconds = response
+            .headers
+            .get(RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| {
+                let value = value.trim();
+                if value.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return value.parse().ok();
+                }
+                let date = httpdate::parse_http_date(value).ok()?;
+                let delay = date.duration_since(SystemTime::now()).unwrap_or_default();
+                Some(delay.as_secs() + u64::from(delay.subsec_nanos() != 0))
+            });
+        Some(Self {
+            http_status: response.status.as_u16(),
+            retry_after_seconds,
+        })
+    }
+}
+
 impl NetworkBridge {
     pub(crate) fn new(client: BrowserClient) -> Self {
         Self { client }
     }
 
-    pub(crate) async fn document(&self, url: &str, same_origin: bool) -> Result<(Url, Dom)> {
-        let response = if same_origin {
-            let url = Url::parse(url)?;
-            let origin = url.origin();
-            self.client.get_on_origin(url, origin).await?
-        } else {
-            self.client.get(url).await?
-        };
+    pub(crate) async fn document(&self, url: &str) -> Result<Response> {
+        self.client.get(url).await
+    }
+
+    pub(crate) async fn document_on_origin(&self, url: Url) -> Result<Response> {
+        let origin = url.origin();
+        self.client.get_on_origin(url, origin).await
+    }
+
+    pub(crate) async fn parse(response: Response) -> Result<(Url, Dom)> {
         let content_type = response
             .headers
             .get(CONTENT_TYPE)

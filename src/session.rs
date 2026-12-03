@@ -6,7 +6,8 @@ use url::Url;
 use crate::dom::{DocumentSummary, Dom, Mutation, Node, NodeId, NodeKind};
 use crate::handoff::{self, HandoffReason};
 use crate::isolate_pool::{IsolatePool, Lease};
-use crate::network_bridge::NetworkBridge;
+use crate::network_bridge::{NetworkBridge, SiteRestriction};
+use crate::request::Response;
 use crate::snapshot::SemanticSnapshot;
 use crate::{BrowserClient, BrowserError, Result};
 
@@ -35,6 +36,11 @@ pub struct Navigation {
     pub script_issues: Vec<ScriptIssue>,
 }
 
+pub(crate) enum ToolNavigation {
+    Loaded(Url),
+    Restricted(SiteRestriction),
+}
+
 pub struct BrowserSession {
     lease: Option<Lease>,
     network: NetworkBridge,
@@ -57,24 +63,32 @@ impl BrowserSession {
 
     #[tracing::instrument(skip_all, name = "browser.navigate")]
     pub async fn navigate(&mut self, url: &str) -> Result<Navigation> {
-        self.navigate_internal(url, None).await
+        self.lease()?;
+        let response = self.network.document(url).await?;
+        self.load_document(response, None).await
     }
 
     pub(crate) async fn navigate_for_tools(
         &mut self,
-        url: &str,
+        url: Url,
         trusted_scripts: bool,
-    ) -> Result<Navigation> {
-        self.navigate_internal(url, Some(trusted_scripts)).await
+    ) -> Result<ToolNavigation> {
+        self.lease()?;
+        let response = self.network.document_on_origin(url).await?;
+        if let Some(restriction) = SiteRestriction::from_response(&response) {
+            return Ok(ToolNavigation::Restricted(restriction));
+        }
+        let navigation = self.load_document(response, Some(trusted_scripts)).await?;
+        Ok(ToolNavigation::Loaded(navigation.url))
     }
 
-    async fn navigate_internal(
+    async fn load_document(
         &mut self,
-        url: &str,
+        response: Response,
         tool_policy: Option<bool>,
     ) -> Result<Navigation> {
         let lease = self.lease()?;
-        let (url, dom) = self.network.document(url, tool_policy.is_some()).await?;
+        let (url, dom) = NetworkBridge::parse(response).await?;
         let scripts_enabled = tool_policy.map_or(
             self.script_policy == ScriptPolicy::TrustedSameOrigin,
             |trusted| trusted && handoff::required(&dom).is_none(),

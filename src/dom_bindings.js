@@ -18,8 +18,10 @@
     function wrap(id) {
         if (id === null) return null;
         if (wrappers.has(id)) return wrappers.get(id);
-        const kind = call("node", id).type;
-        const type = kind === 1 ? Element : kind === 9 ? Document : kind === 11 ? DocumentFragment : Node;
+        const { type: kind, name } = call("node", id);
+        const type = kind === 1
+            ? (name === "CANVAS" ? CanvasElement : Element)
+            : kind === 9 ? Document : kind === 11 ? DocumentFragment : Node;
         const node = new type(token, id);
         wrappers.set(id, node);
         return node;
@@ -131,6 +133,13 @@
         querySelector(selector) { return query(this, selector)[0] ?? null; }
         querySelectorAll(selector) { return query(this, selector); }
         click() { this.dispatchEvent(new Event("click", { bubbles: true, cancelable: true })); }
+    }
+
+    class CanvasElement extends Element {
+        getContext(_contextId) {
+            // The headless engine has no rendering contexts.
+            return null;
+        }
     }
 
     class DocumentFragment extends Node {

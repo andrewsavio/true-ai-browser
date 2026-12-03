@@ -7,7 +7,9 @@ use url::{Host, Origin, Url};
 use crate::batch::{self, Action, BoundAction};
 use crate::diff_engine::BinaryDiff;
 use crate::handoff::HandoffReason;
+use crate::network_bridge::SiteRestriction;
 use crate::ref_manager::{RefManager, can_click, can_type};
+use crate::session::ToolNavigation;
 use crate::snapshot::SemanticSnapshot;
 use crate::{BrowserError, BrowserSession, Result};
 
@@ -64,8 +66,14 @@ fn http_url(url: &Url) -> bool {
 pub struct BrowserTools {
     session: BrowserSession,
     refs: RefManager,
-    current_url: Option<Url>,
+    page: PageState,
     policy: NavigationPolicy,
+}
+
+enum PageState {
+    Empty,
+    Loaded(Url),
+    Restricted(SiteRestriction),
 }
 
 #[derive(Debug, Serialize)]
@@ -95,6 +103,14 @@ impl ToolReply {
 
     fn ok(payload: impl Serialize) -> Self {
         Self::new(payload, false)
+    }
+
+    fn restricted(restriction: SiteRestriction) -> Self {
+        let mut payload = json!({"status":"restricted", "http_status":restriction.http_status});
+        if let Some(seconds) = restriction.retry_after_seconds {
+            payload["retry_after_seconds"] = json!(seconds);
+        }
+        Self::ok(payload)
     }
 
     fn error(code: &'static str) -> Self {
@@ -176,13 +192,13 @@ impl BrowserTools {
             session,
             policy,
             refs: RefManager::default(),
-            current_url: None,
+            page: PageState::Empty,
         }
     }
 
     pub async fn close(&mut self) {
         self.refs.clear();
-        self.current_url = None;
+        self.page = PageState::Empty;
         self.session.close().await;
     }
 
@@ -239,9 +255,11 @@ impl BrowserTools {
         }
         self.refs.clear();
         let trusted = self.policy.trust_loopback_scripts && loopback(&url);
-        match self.session.navigate_for_tools(url.as_str(), trusted).await {
-            Ok(navigation) => {
-                self.current_url = Some(navigation.url);
+        match self.session.navigate_for_tools(url, trusted).await {
+            Ok(ToolNavigation::Loaded(url)) => self.page = PageState::Loaded(url),
+            Ok(ToolNavigation::Restricted(restriction)) => {
+                self.page = PageState::Restricted(restriction);
+                return ToolReply::restricted(restriction);
             }
             Err(_) => return ToolReply::error("navigation_failed"),
         }
@@ -254,8 +272,10 @@ impl BrowserTools {
 
     async fn snapshot(&mut self, context: usize) -> ToolReply {
         self.refs.clear();
-        if self.current_url.is_none() {
-            return ToolReply::error("no_document");
+        match self.page {
+            PageState::Loaded(_) => {}
+            PageState::Restricted(restriction) => return ToolReply::restricted(restriction),
+            PageState::Empty => return ToolReply::error("no_document"),
         }
         match self.session.handoff().await {
             Ok(Some(reason)) => return Self::human_handoff(reason, 0),
@@ -272,9 +292,11 @@ impl BrowserTools {
     }
 
     async fn actions(&mut self, actions: Vec<Action>, batch_mode: bool) -> ToolReply {
-        if self.current_url.is_none() {
-            return ToolReply::error("no_document");
-        }
+        let current_url = match &self.page {
+            PageState::Loaded(url) => url,
+            PageState::Restricted(restriction) => return ToolReply::restricted(*restriction),
+            PageState::Empty => return ToolReply::error("no_document"),
+        };
         match self.session.handoff().await {
             Ok(Some(reason)) => {
                 self.refs.clear();
@@ -299,7 +321,7 @@ impl BrowserTools {
                 .any(|node| node.id == plan[0].node && can_click(node))
             && let Ok(Some(href)) = self.session.target_href(plan[0].node).await
         {
-            let url = self.current_url.as_ref().expect("loaded page").join(&href);
+            let url = current_url.join(&href);
             return match url {
                 Ok(url) => self.navigate(url).await,
                 Err(_) => ToolReply::error("invalid_arguments"),

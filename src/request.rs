@@ -22,6 +22,13 @@ use crate::{BrowserError, ClientConfig, Result};
 
 const CLIENT_USER_AGENT: &str = concat!("true-ai-browser/", env!("CARGO_PKG_VERSION"));
 
+pub(crate) fn is_restriction(status: StatusCode) -> bool {
+    matches!(
+        status,
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS
+    )
+}
+
 #[derive(Debug, Clone)]
 pub struct Request {
     url: Url,
@@ -151,7 +158,7 @@ impl BrowserClient {
                 ));
             }
             let (method, url) = (request.method.clone(), request.url.clone());
-            let mut response = self.inner.send(&request).await?;
+            let mut response = self.inner.send(&request, origin.is_some()).await?;
             let location = response.headers.get(LOCATION);
             let redirect_status = matches!(response.status.as_u16(), 301 | 302 | 303 | 307 | 308);
             if !redirect.follow_redirects || !redirect_status || location.is_none() {
@@ -193,7 +200,7 @@ impl BrowserClient {
 }
 
 impl Client {
-    async fn send(&self, request: &Request) -> Result<Response> {
+    async fn send(&self, request: &Request, stop_on_restriction: bool) -> Result<Response> {
         let mut tried = Vec::new();
         let mut last_proxy_error = None;
         loop {
@@ -261,6 +268,16 @@ impl Client {
             // At this point request bytes may reach the origin, so failures are returned to the caller.
             let response = connection.send(wire_request).await?;
             let (parts, mut incoming) = response.into_parts();
+            if stop_on_restriction && is_restriction(parts.status) {
+                // Unread bodies are discarded with the connection lease.
+                return Ok(Response {
+                    url: request.url.clone(),
+                    status: parts.status,
+                    version: parts.version,
+                    headers: parts.headers,
+                    body: Bytes::new(),
+                });
+            }
             let limit = self.config.decompression.max_decompressed_bytes;
             let mut body = BytesMut::new();
             while let Some(frame) = incoming.frame().await {
