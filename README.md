@@ -109,10 +109,6 @@ The standard suite includes the practical pagination regressions. The Phase 6 re
 
 The working product name remains **True AI Browser** for compatibility with the repository and MCP binary. A stronger public-facing name to consider is **Aperture** — it suggests a controlled window into the web, is short in commands, and fits the eye/agent visual language. Before renaming, check trademark, domain, package, and GitHub availability. The bundled mark is intentionally a neutral proposal, not a registered logo.
 
-## Presentation references
-
-The README structure and presentation patterns were reviewed against the public READMEs of [Lightpanda Browser](https://github.com/lightpanda-io/browser), [Browserless](https://github.com/browserless/browserless), and [Browser Use](https://github.com/browser-use/browser-use). Those projects are acknowledged as presentation references only; True AI Browser's implementation, test evidence, wording, and logo are maintained independently under this repository's Apache 2.0 license.
-
 ## License
 
 True AI Browser is licensed under the [Apache License 2.0](LICENSE). Third-party dependencies remain subject to their respective licenses.
