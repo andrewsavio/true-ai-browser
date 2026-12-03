@@ -48,6 +48,7 @@ The engine operates on the DOM and semantic tree. It has no visual page renderer
 All six phases have runnable proofs of concept and test reports.
 
 The [four-site MCP field test](poc/real-site-mcp.md) records live results, browser fixes, and remaining interaction limits.
+The [Lightpanda and Chromium comparison](poc/browser-head-to-head.md) shows task completion, latency, and reproducible compatibility gaps.
 
 | Phase | What to explore | Demo | Results |
 | --- | --- | --- | --- |

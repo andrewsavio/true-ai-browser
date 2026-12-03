@@ -764,3 +764,181 @@ async fn practical_heading_preserves_line_breaks_and_inline_words() {
     );
     client.cancel().await.unwrap();
 }
+
+#[tokio::test]
+async fn benchmark_regression_native_get_form() {
+    let site = MockHttp1Server::spawn_plain().await;
+    route(
+        &site,
+        "/",
+        "<form method='get' action='/confirm'><label>Subject <input name='subject'></label><button>Send request</button></form>",
+    );
+    route(&site, "/confirm", "<title>Request received</title>");
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    let page = snapshot(&client).await;
+    ok(
+        &client,
+        "browser_type",
+        json!({"ref":reference(&page,"Subject"),"text":"Printer offline"}),
+    )
+    .await;
+    let page = snapshot(&client).await;
+    ok(
+        &client,
+        "browser_click",
+        json!({"ref":reference(&page,"Send request")}),
+    )
+    .await;
+    let targets: Vec<_> = site
+        .captures()
+        .into_iter()
+        .map(|request| request.target)
+        .collect();
+    assert_eq!(targets, ["/", "/confirm?subject=Printer+offline"]);
+    client.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn benchmark_regression_native_details() {
+    let site = MockHttp1Server::spawn_plain().await;
+    route(
+        &site,
+        "/",
+        "<details><summary>Show syllabus</summary><p>Week one: Rust ownership</p></details>",
+    );
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    let syllabus_visible = |page: &Value| {
+        rows(page).iter().any(|row| {
+            row["role"] == "paragraph"
+                && row["name"] == "Week one: Rust ownership"
+                && row["state"]["hidden"] != true
+        })
+    };
+    let page = snapshot(&client).await;
+    ok(
+        &client,
+        "browser_click",
+        json!({"ref":reference(&page,"Show syllabus")}),
+    )
+    .await;
+    let after = snapshot(&client).await;
+    assert!(
+        after["snapshot"]["revision"].as_u64() > page["snapshot"]["revision"].as_u64(),
+        "summary click did not change the document"
+    );
+    assert!(syllabus_visible(&after));
+    client.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn benchmark_regression_async_fetch() {
+    let site = MockHttp1Server::spawn_plain().await;
+    route(
+        &site,
+        "/",
+        r#"<button id="load">Load availability</button>
+        <output id="result">Availability pending</output>
+        <script>document.getElementById("load").addEventListener("click", async () => {
+            const reply = await fetch("/availability");
+            document.getElementById("result").textContent = await reply.text();
+        });</script>"#,
+    );
+    route(&site, "/availability", "Availability: three places");
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    let page = snapshot(&client).await;
+    tool(
+        &client,
+        "browser_click",
+        json!({"ref":reference(&page,"Load availability")}),
+        false,
+    )
+    .await;
+    let result = timeout(Duration::from_millis(750), async {
+        loop {
+            if status(&snapshot(&client).await) == "Availability: three places" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    assert!(result.is_ok(), "fetch-driven availability never appeared");
+    assert!(
+        site.captures()
+            .iter()
+            .any(|request| request.target == "/availability")
+    );
+    client.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn benchmark_regression_form_respects_cancel_and_origin() {
+    let site = MockHttp1Server::spawn_plain().await;
+    let other = MockHttp1Server::spawn_plain().await;
+    route(&site, "/cancel", "<form id='form' action='/unexpected'><button>Send</button></form>
+        <script>document.getElementById('form').addEventListener('submit', event => event.preventDefault());</script>");
+    route(
+        &site,
+        "/cross",
+        &format!(
+            "<form action='{}'><button>Send</button></form>",
+            other.base_url()
+        ),
+    );
+    let client = subprocess().await;
+    for path in ["/cancel", "/cross"] {
+        ok(
+            &client,
+            "browser_navigate",
+            json!({"url":format!("{}{path}", site.base_url())}),
+        )
+        .await;
+        let page = snapshot(&client).await;
+        let result = tool(
+            &client,
+            "browser_click",
+            json!({"ref":reference(&page, "Send")}),
+            path == "/cross",
+        )
+        .await;
+        if path == "/cross" {
+            assert_eq!(result["code"], "origin_not_allowed");
+        } else {
+            assert_eq!(result["status"], "ok");
+        }
+    }
+    assert_eq!(site.captures().len(), 2);
+    assert!(other.captures().is_empty());
+    client.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn benchmark_regression_fetch_rejects_cross_origin_redirect() {
+    let site = MockHttp1Server::spawn_plain().await;
+    let other = MockHttp1Server::spawn_plain().await;
+    site.set_route_response(
+        "/redirect",
+        302,
+        vec![("location".into(), other.base_url())],
+        vec![],
+    );
+    route(
+        &site,
+        "/",
+        r#"<output id="result">Pending</output><script>
+        fetch("/redirect").then(
+            () => { document.getElementById("result").textContent = "Unexpected success"; },
+            () => { document.getElementById("result").textContent = "Fetch rejected"; }
+        );
+        </script>"#,
+    );
+    let client = subprocess().await;
+    ok(&client, "browser_navigate", json!({"url":site.base_url()})).await;
+    assert_eq!(status(&snapshot(&client).await), "Fetch rejected");
+    assert_eq!(site.captures().len(), 2);
+    assert!(other.captures().is_empty());
+    client.cancel().await.unwrap();
+}

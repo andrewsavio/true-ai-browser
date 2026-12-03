@@ -26,6 +26,8 @@ pub(crate) fn initialize() {
 struct Page {
     dom: Dom,
     url: Url,
+    fetch_limit: usize,
+    fetches: Vec<(u64, String)>,
 }
 
 pub(crate) struct Runtime {
@@ -45,7 +47,7 @@ impl Runtime {
     }
 
     #[tracing::instrument(skip_all, name = "browser.create_context")]
-    pub(crate) fn load(&mut self, dom: Dom, url: Url) -> Result<()> {
+    pub(crate) fn load(&mut self, dom: Dom, url: Url, fetch_enabled: bool) -> Result<()> {
         v8::scope!(let scope, self.isolate.as_mut().expect("live isolate"));
         let context = v8::Context::new(scope, Default::default());
         let scope = &mut v8::ContextScope::new(scope, context);
@@ -57,8 +59,21 @@ impl Runtime {
         }
         execute(scope, BOOTSTRAP, false)?;
         self.context = Some(v8::Global::new(scope, context));
-        scope.set_slot(Page { dom, url });
+        scope.set_slot(Page {
+            dom,
+            url,
+            fetch_limit: if fetch_enabled { 16 } else { 0 },
+            fetches: Vec::new(),
+        });
         Ok(())
+    }
+
+    pub(crate) fn take_fetches(&mut self) -> Vec<(u64, String)> {
+        self.isolate
+            .as_mut()
+            .and_then(|isolate| isolate.get_slot_mut::<Page>())
+            .map(|page| std::mem::take(&mut page.fetches))
+            .unwrap_or_default()
     }
 
     pub(crate) fn dom(&self) -> Result<&Dom> {
@@ -222,6 +237,19 @@ fn call_dom(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments) -> Re
     };
     match op.as_str() {
         "url" => Ok(json!(page.url.as_str())),
+        "queueFetch" => {
+            let reference = text(1)?;
+            if page.fetch_limit == 0 || reference.len() > 4096 {
+                return Ok(json!(false));
+            }
+            let id = args
+                .first()
+                .and_then(Value::as_u64)
+                .ok_or_else(bridge_error)?;
+            page.fetch_limit -= 1;
+            page.fetches.push((id, reference.to_owned()));
+            Ok(json!(true))
+        }
         "title" => Ok(json!(dom.title())),
         "setTitle" => {
             dom.set_title(text(0)?.to_owned())?;

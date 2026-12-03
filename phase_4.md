@@ -46,7 +46,7 @@ Use `browser_navigate` with `http://127.0.0.1:8000/phase2_poc_fixture.html`. Cal
 | `browser_type` | `ref`, `text` | Replaces text in a supported HTML input or textarea and dispatches input and change events. |
 | `browser_batch` | One to five `actions` with `action` set to `click` or `type` | Runs document-local actions and returns one net diff. |
 
-Literal loopback addresses are available by default. Operators can add HTTP(S) origins with repeated `--allow-origin URL` arguments. Each load stays on its requested origin through redirects. Page scripts are off by default. The `--trust-loopback-scripts` flag enables trusted scripts on literal loopback addresses. Clicks on supported controls dispatch DOM events. Built-in form submission, full browser editing behaviors, and a visual interface are outside this phase.
+Literal loopback addresses are available by default. Operators can add HTTP(S) origins with repeated `--allow-origin URL` arguments. Each load stays on its requested origin through redirects. Page scripts are off by default. The `--trust-loopback-scripts` flag enables trusted scripts on literal loopback addresses, including a bounded same-origin GET `fetch()` subset. Clicks dispatch DOM events and can expand native disclosure controls. A single submit-button click supports same-origin GET forms in the current window. POST, file uploads, full form validation, and a visual interface are outside the current scope.
 
 ### Read a large page
 

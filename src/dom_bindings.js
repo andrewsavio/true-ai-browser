@@ -132,7 +132,7 @@
         removeAttribute(name) { call("removeAttribute", idOf(this), String(name)); }
         querySelector(selector) { return query(this, selector)[0] ?? null; }
         querySelectorAll(selector) { return query(this, selector); }
-        click() { this.dispatchEvent(new Event("click", { bubbles: true, cancelable: true })); }
+        click() { activate(this); }
     }
 
     class CanvasElement extends Element {
@@ -164,19 +164,141 @@
 
     const document = new Document(token, 0);
     wrappers.set(0, document);
+
+    function formOwner(element) {
+        if (element.hasAttribute("form")) {
+            const owner = document.getElementById(element.getAttribute("form"));
+            return owner?.tagName === "FORM" ? owner : null;
+        }
+        let owner = element.parentElement;
+        while (owner && owner.tagName !== "FORM") owner = owner.parentElement;
+        return owner;
+    }
+
+    function disabled(element) {
+        if (element.hasAttribute("disabled")) return true;
+        let child = element;
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            if (parent.tagName === "FIELDSET" && parent.hasAttribute("disabled")
+                && parent.children.find(node => node.tagName === "LEGEND") !== child) return true;
+            child = parent;
+        }
+        return false;
+    }
+
+    function formSubmission(submitter) {
+        const type = (submitter.getAttribute("type") ?? "").toLowerCase();
+        if (!(submitter.tagName === "BUTTON" && !["button", "reset"].includes(type))
+            && !(submitter.tagName === "INPUT" && type === "submit")) return null;
+        const form = formOwner(submitter);
+        if (!form) return null;
+        const method = (submitter.getAttribute("formmethod") ?? form.getAttribute("method") ?? "get").toLowerCase();
+        const target = (submitter.getAttribute("formtarget") ?? form.getAttribute("target") ?? "").toLowerCase();
+        if (method !== "get" || !["", "_self"].includes(target)) return { unsupported: true };
+        const event = new Event("submit", { bubbles: true, cancelable: true });
+        event.submitter = submitter;
+        if (!form.dispatchEvent(event)) return null;
+        const fields = [];
+        const pending = [document.documentElement];
+        const append = (name, value) => fields.push([
+            name.replace(/\r\n|\r|\n/g, "\r\n"), value.replace(/\r\n|\r|\n/g, "\r\n")
+        ]);
+        while (pending.length) {
+            const control = pending.pop();
+            if (!control) continue;
+            pending.push(...control.children.reverse());
+            if (!["INPUT", "BUTTON", "SELECT", "TEXTAREA"].includes(control.tagName)
+                || formOwner(control) !== form || disabled(control)) continue;
+            const name = control.getAttribute("name");
+            if (!name) continue;
+            const kind = (control.getAttribute("type") ?? "").toLowerCase();
+            if (control === submitter) {
+                append(name, control.value);
+            } else if (control.tagName === "TEXTAREA") {
+                append(name, control.getAttribute("value") ?? control.textContent);
+            } else if (control.tagName === "SELECT") {
+                const options = control.querySelectorAll("option").filter(option =>
+                    !disabled(option) && !(option.parentElement?.tagName === "OPTGROUP"
+                    && option.parentElement.hasAttribute("disabled")));
+                const selected = options.filter(option => option.hasAttribute("selected"));
+                const values = control.hasAttribute("multiple") ? selected : selected.slice(-1);
+                if (!control.hasAttribute("multiple") && values.length === 0 && options.length) values.push(options[0]);
+                for (const option of values) append(name, option.getAttribute("value") ?? option.textContent.trim());
+            } else if (control.tagName === "INPUT" && !["button", "reset", "submit", "image", "file"].includes(kind)) {
+                if (["checkbox", "radio"].includes(kind)) {
+                    if (control.hasAttribute("checked")) append(name, control.getAttribute("value") ?? "on");
+                } else append(name, control.value);
+            }
+        }
+        return { action: submitter.getAttribute("formaction") ?? form.getAttribute("action") ?? "", fields };
+    }
+
+    function activate(element, submit = false) {
+        if (disabled(element)
+            || !element.dispatchEvent(new Event("click", { bubbles: true, cancelable: true }))) return null;
+        const details = element.parentElement;
+        if (element.tagName === "SUMMARY" && details?.tagName === "DETAILS"
+            && details.children.find(node => node.tagName === "SUMMARY") === element) {
+            if (details.hasAttribute("open")) details.removeAttribute("open");
+            else details.setAttribute("open", "");
+            details.dispatchEvent(new Event("toggle"));
+        }
+        return submit ? formSubmission(element) : null;
+    }
+
+    let nextFetch = 0;
+    const requests = new Map();
+    function fetchText(input, options = {}) {
+        return new Promise((resolve, reject) => {
+            if (typeof input !== "string" || String(options.method ?? "GET").toUpperCase() !== "GET"
+                || options.body != null || options.headers != null) {
+                reject(new TypeError("Only plain GET requests are supported"));
+                return;
+            }
+            const id = ++nextFetch;
+            if (!call("queueFetch", id, input)) {
+                reject(new TypeError("Fetch is unavailable in this document or its request limit was reached"));
+                return;
+            }
+            requests.set(id, { resolve, reject });
+        });
+    }
+
+    function settleFetch(id, response) {
+        const request = requests.get(id);
+        if (!request) return;
+        requests.delete(id);
+        if (response === null) {
+            request.reject(new TypeError("Fetch failed"));
+            return;
+        }
+        let used = false;
+        const text = async () => {
+            if (used) throw new TypeError("Response body has already been read");
+            used = true;
+            return response.body;
+        };
+        request.resolve({
+            status: response.status, ok: response.status >= 200 && response.status < 300,
+            url: response.url, text, json: async () => parse(await text())
+        });
+    }
+
     function interact(id, text) {
         const element = wrap(id);
         if (!(element instanceof Element)) throw new TypeError("Expected an element");
         if (text === null) {
-            element.click();
-            return;
+            return activate(element, true);
         }
         element.value = text;
         element.dispatchEvent(new Event("input", { bubbles: true }));
         element.dispatchEvent(new Event("change", { bubbles: true }));
+        return null;
     }
     Object.defineProperties(globalThis, {
         __trueAiInput: { value: interact },
+        __trueAiSettleFetch: { value: settleFetch },
+        fetch: { value: fetchText },
         document: { value: document, enumerable: true },
         window: { value: globalThis },
         self: { value: globalThis },

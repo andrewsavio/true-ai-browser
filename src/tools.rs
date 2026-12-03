@@ -9,7 +9,7 @@ use crate::diff_engine::BinaryDiff;
 use crate::handoff::HandoffReason;
 use crate::network_bridge::SiteRestriction;
 use crate::ref_manager::{RefManager, can_click, can_type};
-use crate::session::ToolNavigation;
+use crate::session::{SubmitAction, ToolNavigation};
 use crate::snapshot::SemanticSnapshot;
 use crate::{BrowserError, BrowserSession, Result};
 
@@ -125,6 +125,7 @@ impl ToolReply {
             "target_unavailable" => "The element is no longer visible or actionable.",
             "unsupported_action" => "The element does not support this action.",
             "navigation_in_batch" => "Use browser_click for a link that navigates.",
+            "unsupported_form" => "Only same-window GET form submission is supported.",
             "navigation_failed" => {
                 "The requested page could not be loaded within the navigation policy."
             }
@@ -401,7 +402,7 @@ impl BrowserTools {
                 .session
                 .interact(action.node, action.text.as_deref())
                 .await;
-            if outcome.is_ok() {
+            if matches!(outcome, Ok(None)) {
                 completed += 1;
             }
             // A script can mutate a document before it fails. Recheck handoff and
@@ -410,6 +411,33 @@ impl BrowserTools {
                 Ok(Some(reason)) => return Self::human_handoff(reason, completed),
                 Ok(None) => {}
                 Err(_) => return ToolReply::error("action_failed"),
+            }
+            if let Ok(Some(submission)) = outcome {
+                if batch_mode {
+                    stopped = Some("navigation_in_batch");
+                    current = match self.session.semantic_snapshot().await {
+                        Ok(snapshot) => snapshot,
+                        Err(_) => return ToolReply::error("action_failed"),
+                    };
+                    break;
+                }
+                let SubmitAction::Get { action, fields } = submission else {
+                    return ToolReply::error("unsupported_form");
+                };
+                let PageState::Loaded(base) = &self.page else {
+                    return ToolReply::error("navigation_failed");
+                };
+                let Ok(mut url) = base.join(&action) else {
+                    return ToolReply::error("invalid_arguments");
+                };
+                if url.origin() != base.origin() {
+                    return ToolReply::error("origin_not_allowed");
+                }
+                let query = url::form_urlencoded::Serializer::new(String::new())
+                    .extend_pairs(fields)
+                    .finish();
+                url.set_query(Some(&query));
+                return self.navigate(url).await;
             }
             match self.session.semantic_snapshot().await {
                 Ok(snapshot) => current = snapshot,

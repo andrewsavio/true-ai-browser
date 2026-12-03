@@ -1,6 +1,10 @@
 //! Headless browser sessions with document-scoped JavaScript and explicit lifetime.
 
+use std::time::Duration;
+
+use serde::Deserialize;
 use serde_json::Value;
+use tokio::time::{Instant, timeout_at};
 use url::Url;
 
 use crate::dom::{DocumentSummary, Dom, Mutation, Node, NodeId, NodeKind};
@@ -41,10 +45,24 @@ pub(crate) enum ToolNavigation {
     Restricted(SiteRestriction),
 }
 
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum SubmitAction {
+    Get {
+        action: String,
+        fields: Vec<(String, String)>,
+    },
+    Unsupported {
+        #[serde(rename = "unsupported")]
+        _unsupported: bool,
+    },
+}
+
 pub struct BrowserSession {
     lease: Option<Lease>,
     network: NetworkBridge,
     script_policy: ScriptPolicy,
+    fetch_url: Option<Url>,
 }
 
 impl BrowserSession {
@@ -53,6 +71,7 @@ impl BrowserSession {
             lease: Some(pool.checkout().await?),
             network: NetworkBridge::new(client),
             script_policy: ScriptPolicy::Disabled,
+            fetch_url: None,
         })
     }
 
@@ -87,7 +106,6 @@ impl BrowserSession {
         response: Response,
         tool_policy: Option<bool>,
     ) -> Result<Navigation> {
-        let lease = self.lease()?;
         let (url, dom) = NetworkBridge::parse(response).await?;
         let scripts_enabled = tool_policy.map_or(
             self.script_policy == ScriptPolicy::TrustedSameOrigin,
@@ -104,14 +122,17 @@ impl BrowserSession {
             ));
         }
         let context_url = url.clone();
-        lease
-            .call(move |runtime| runtime.load(dom, context_url))
+        let fetch_enabled = tool_policy == Some(true) && scripts_enabled;
+        self.lease()?
+            .call(move |runtime| runtime.load(dom, context_url, fetch_enabled))
             .await?;
+        self.fetch_url = fetch_enabled.then(|| url.clone());
         let mut script_issues = Vec::new();
         let mut scripts_executed = 0;
         for (index, script) in scripts.into_iter().enumerate() {
             let outcome = match self.network.script(&url, script).await {
-                Ok(source) => lease
+                Ok(source) => self
+                    .lease()?
                     .call(move |runtime| runtime.evaluate(&source, false))
                     .await
                     .map(|_| ()),
@@ -128,6 +149,12 @@ impl BrowserSession {
                         break;
                     }
                 }
+            }
+            if tool_policy.is_some() && self.handoff().await?.is_some() {
+                break;
+            }
+            if self.fetch_url.is_some() {
+                self.complete_fetches().await?;
             }
             if tool_policy.is_some() && self.handoff().await?.is_some() {
                 break;
@@ -214,12 +241,47 @@ impl BrowserSession {
             .await
     }
 
-    pub(crate) async fn interact(&mut self, id: NodeId, text: Option<&str>) -> Result<()> {
+    pub(crate) async fn interact(
+        &mut self,
+        id: NodeId,
+        text: Option<&str>,
+    ) -> Result<Option<SubmitAction>> {
         let text = serde_json::to_string(&text)?;
         let expression = format!("globalThis.__trueAiInput({id},{text})");
-        self.lease()?
-            .call(move |runtime| runtime.evaluate(&expression, false).map(|_| ()))
-            .await
+        let result = self
+            .lease()?
+            .call(move |runtime| runtime.evaluate(&expression, true))
+            .await?;
+        self.complete_fetches().await?;
+        Ok(serde_json::from_value(result.unwrap_or(Value::Null))?)
+    }
+
+    async fn complete_fetches(&self) -> Result<()> {
+        let Some(document) = &self.fetch_url else {
+            return Ok(());
+        };
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let lease = self.lease()?;
+        loop {
+            let requests = lease.call(|runtime| Ok(runtime.take_fetches())).await?;
+            if requests.is_empty() || self.handoff().await?.is_some() {
+                return Ok(());
+            }
+            for (id, reference) in requests {
+                let response = timeout_at(deadline, self.network.fetch_text(document, &reference))
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+                    .unwrap_or(Value::Null);
+                let expression = format!("globalThis.__trueAiSettleFetch({id},{response})");
+                lease
+                    .call(move |runtime| runtime.evaluate(&expression, false))
+                    .await?;
+                if self.handoff().await?.is_some() {
+                    return Ok(());
+                }
+            }
+        }
     }
 
     pub async fn node(&self, id: NodeId) -> Result<Option<Node>> {

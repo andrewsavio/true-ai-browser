@@ -62,6 +62,25 @@ impl NetworkBridge {
         self.client.get_on_origin(url, origin).await
     }
 
+    pub(crate) async fn fetch_text(
+        &self,
+        document: &Url,
+        reference: &str,
+    ) -> Result<serde_json::Value> {
+        let url = document.join(reference)?;
+        let response = self.client.get_on_origin(url, document.origin()).await?;
+        if response.body.len() > 128 * 1024 || is_restriction(response.status) {
+            return Err(BrowserError::invalid_input(
+                "fetch response is restricted or exceeds 128 KiB",
+            ));
+        }
+        Ok(serde_json::json!({
+            "status": response.status.as_u16(),
+            "url": response.url.as_str(),
+            "body": String::from_utf8_lossy(&response.body),
+        }))
+    }
+
     pub(crate) async fn parse(response: Response) -> Result<(Url, Dom)> {
         let content_type = response
             .headers
