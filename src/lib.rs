@@ -1,11 +1,17 @@
-//! True AI Browser — Phase 1: Outbound Network & Transport Foundation.
+//! A headless browser core with verified HTTP transport, an HTML5 DOM, and V8 sessions.
 //!
 //! The transport sends HTTP/1.1 and HTTP/2 requests with standard TLS, explicit
 //! proxy routes, a bounded connection pool, and request/response hooks.
+//! Browser sessions build a DOM and can run trusted JavaScript in an isolated context.
 
 pub mod config;
+pub mod dom;
 pub mod error;
+pub mod isolate_pool;
+mod js_engine;
+pub mod network_bridge;
 pub mod persona;
+pub mod session;
 
 pub mod fingerprint;
 pub mod headers;
@@ -22,6 +28,7 @@ pub use config::{
     ProxyConfig, ProxyRotationStrategy, RedirectConfig, TlsConfig,
 };
 pub use error::{BrowserError, Result};
+pub use isolate_pool::{IsolatePool, IsolatePoolConfig};
 pub use persona::{
     BrandVersionType, BrowserFamily, InputDeviceStory, OperatingSystem, Persona, PersonaCatalog,
     PersonaClientHints, PersonaH2Profile, PersonaHeaderProfile, PersonaId, PersonaParts,
@@ -29,3 +36,4 @@ pub use persona::{
     format_brand_version_list, generate_brand_version_list, get_greased_user_agent_brand_version,
 };
 pub use request::{BrowserClient, Request, RequestHook, Response, ResponseHook};
+pub use session::{BrowserSession, Navigation, ScriptIssue, ScriptPolicy};

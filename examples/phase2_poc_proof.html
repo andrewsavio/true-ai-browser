@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>True AI Browser | Phase 2 proof</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f0eb; color: #162620; font: 17px/1.5 'Segoe UI', sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 50px 45px 40px; }
+  header { display: flex; justify-content: space-between; align-items: start; gap: 24px; }
+  .project { font-weight: 700; color: #33584a; }
+  h1 { font-size: 48px; line-height: 1.08; letter-spacing: -.035em; margin: 8px 0 10px; }
+  p { margin: 0; }
+  .pass { background: #d3eadb; color: #194a31; padding: 7px 15px; border-radius: 4px; font-weight: 700; }
+  dl { margin: 32px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid #becbc3; padding: 15px 0; gap: 20px; }
+  dt { font-size: 14px; color: #435d51; }
+  dd { margin: 3px 0 0; font: 600 19px/1.4 Consolas, monospace; }
+  .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 22px 0; }
+  section { padding: 19px 21px; background: #fbfbf8; border: 1px solid #cbd5ce; border-radius: 5px; }
+  .result { background: #e1eee4; border-color: #b0cbb8; }
+  h2 { font-size: 15px; font-weight: 600; color: #435d51; margin: 0 0 6px; }
+  section p { font: 700 25px/1.3 Consolas, monospace; }
+  .detail { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; }
+  code { font: 600 16px/1.5 Consolas, monospace; }
+  footer { margin-top: 24px; color: #f4f7f5; background: #1c3c30; padding: 12px 17px; border-radius: 4px; }
+  @media (max-width: 660px) {
+    main { padding: 28px 20px; }
+    h1 { font-size: 34px; }
+    dl, .comparison { grid-template-columns: 1fr; }
+  }
+</style>
+<main>
+  <header>
+    <div>
+      <div class="project">True AI Browser</div>
+      <h1>Phase 2 proof of concept</h1>
+      <p>Runtime results from a local Rust and V8 browser session.</p>
+    </div>
+    <span class="pass">Verified</span>
+  </header>
+  <dl>
+    <div><dt>Loaded document</dt><dd><!-- VALUE --></dd></div>
+    <div><dt>DOM elements</dt><dd><!-- VALUE --></dd></div>
+    <div><dt>Classic scripts executed</dt><dd><!-- VALUE --></dd></div>
+  </dl>
+  <dl class="detail">
+    <div><dt>Field label</dt><dd><!-- VALUE --></dd></div>
+    <div><dt>Input value</dt><dd><!-- VALUE --></dd></div>
+  </dl>
+  <div class="comparison">
+    <section><h2>Before click</h2><p><!-- VALUE --></p></section>
+    <section class="result"><h2>After click</h2><p><!-- VALUE --></p></section>
+  </div>
+  <div class="detail">
+    <p>DOM mutations <code><!-- VALUE --></code></p>
+    <p>DOM revision <code><!-- VALUE --></code></p>
+  </div>
+  <footer><code>cargo run --locked --example phase2_poc</code></footer>
+</main>

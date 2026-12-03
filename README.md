@@ -1,6 +1,6 @@
 # True AI Browser
 
-A Rust project building a headless browser engine for AI agents. **Phase 1 is complete.** The current deliverable is an outbound transport library with certificate-verified TLS, HTTP/1.1 and HTTP/2, explicit CONNECT proxies, connection pooling, and request interception.
+A Rust project building a headless browser engine for AI agents. **Phases 1 and 2 are complete.** The core combines certificate-verified HTTP transport with an HTML5 DOM, mutation tracking, and in-process V8 sessions.
 
 ## Run the proof of concept
 
@@ -12,6 +12,14 @@ cargo run --locked --example phase1_poc
 ```
 
 The demo starts a loopback HTTP server, sends two requests through the public client API, verifies the request hook, and confirms both requests used one TCP connection. See the [Phase 1 proof of concept](poc/phase1poc.md) for expected output and commands for the TLS and proxy tests.
+
+## Run a browser session
+
+The [Phase 2 proof of concept](poc/phase2poc.md) includes a runnable form demo and a screenshot of its verified results. The [Phase 2 report](phase_2.md) covers the session API, benchmarks, and test commands.
+
+~~~powershell
+cargo run --locked --example phase2_poc
+~~~
 
 ## What Phase 1 proved
 
@@ -35,4 +43,4 @@ See the [code map and contribution guide](CONTRIBUTING.md) to jump into the impl
 
 ## Roadmap
 
-The next milestone is a browser session that loads a page, builds a DOM, and runs JavaScript. Semantic snapshots and an MCP interface for external AI agents follow. Phase 1 is a library and local demo. DOM execution, AI tools, and a browser interface are future milestones.
+The next milestone is semantic snapshots over the Rust DOM. An MCP interface for external AI agents follows.

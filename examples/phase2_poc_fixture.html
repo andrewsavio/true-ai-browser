@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Phase 2 form fixture</title>
+<form id="greeting">
+  <label for="name">Your name</label>
+  <input id="name">
+  <button type="button">Submit</button>
+  <output id="status" data-state="waiting">Awaiting submission</output>
+</form>
+<script>
+  const form = document.getElementById("greeting");
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const status = document.getElementById("status");
+    status.textContent = "Thanks, " + document.getElementById("name").value + "!";
+    status.setAttribute("data-state", "complete");
+  });
+  document.querySelector("button").addEventListener("click", () => {
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+  });
+</script>

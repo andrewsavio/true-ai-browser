@@ -1,4 +1,4 @@
-name: Phase 1
+name: Browser engine verification
 
 on:
   push:
@@ -23,10 +23,14 @@ jobs:
             choco install nasm --yes --no-progress
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Run transport tests and demo
+      - name: Run engine tests and both demos
         shell: pwsh
+        env:
+          CMAKE_GENERATOR: Ninja
         run: |
           . .\scripts\dev_env.ps1
           cargo test --locked -- --test-threads=1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo run --locked --example phase1_poc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --locked --example phase2_poc -- --proof-html target/phase2-proof.html

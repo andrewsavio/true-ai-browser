@@ -16,7 +16,7 @@ cargo test --locked -- --test-threads=1
 cargo clippy --locked --lib
 ```
 
-The environment script reports which tools it found. If LLVM is installed in a custom directory, set `LIBCLANG_PATH` to the folder containing `libclang.dll` before loading the script. A clean build compiles BoringSSL and may take several minutes.
+The environment script reports which tools it found. If LLVM is installed in a custom directory, set `LIBCLANG_PATH` to the folder containing `libclang.dll` before loading the script. A clean build compiles BoringSSL and downloads the pinned V8 release artifact. It may take several minutes. The Windows x64 Cargo configuration selects the static MSVC runtime for both native libraries.
 
 ## Code map
 
@@ -29,10 +29,15 @@ The environment script reports which tools it found. If LLVM is installed in a c
 | Config validation and error types | [src/config.rs](src/config.rs), [src/error.rs](src/error.rs) |
 | Deterministic input fixtures | [src/human_behavior.rs](src/human_behavior.rs) |
 | Verification and local fixtures | [tests/phase1_gates.rs](tests/phase1_gates.rs), [tests/common](tests/common/) |
+| Browser sessions and script loading policy | [src/session.rs](src/session.rs), [src/network_bridge.rs](src/network_bridge.rs) |
+| HTML5 tree, stable document-local IDs, and mutation log | [src/dom.rs](src/dom.rs) |
+| V8 worker ownership and JavaScript bindings | [src/isolate_pool.rs](src/isolate_pool.rs), [src/js_engine.rs](src/js_engine.rs), [src/dom_bindings.js](src/dom_bindings.js) |
 
 ## Checking changes
 
 - Run the [proof-of-concept example](poc/phase1poc.md) after editing the public client, hooks, or pooling.
+- Run the [Phase 2 form demo](poc/phase2poc.md) after editing sessions, DOM bindings, or JavaScript execution.
 - For transport behavior, exercise the normal client API against a loopback server. Keep fixture setup and timing out of the production path.
 - For change reviews, include the behavior changed, the test commands run, and any relevant measurement environment.
 - The packet capture is opt-in and needs Chrome, Wireshark, and Npcap. See the [Phase 1 report](phase_1.md#reproduce-on-windows). Build output, captures, and local credentials belong outside version control.
+- For DOM and JavaScript changes, run `cargo test --locked --test phase2_gates -- --nocapture --test-threads=1`. The opt-in [public HTML corpus](phase_2.md#reproduce-the-gates) exercises parsing with page scripts disabled.

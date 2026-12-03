@@ -11,7 +11,7 @@ use http::{HeaderMap, HeaderValue, Method, StatusCode, Version};
 use http_body_util::{BodyExt, Full};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
-use url::Url;
+use url::{Origin, Url};
 
 use crate::headers;
 use crate::http2::Connection;
@@ -110,21 +110,46 @@ impl BrowserClient {
     }
 
     pub async fn execute(&self, request: Request) -> Result<Response> {
+        self.execute_with_origin(request, None).await
+    }
+
+    pub(crate) async fn get_on_origin(&self, url: Url, origin: Origin) -> Result<Response> {
+        self.execute_with_origin(Request::new(Method::GET, url)?, Some(origin))
+            .await
+    }
+
+    async fn execute_with_origin(
+        &self,
+        request: Request,
+        origin: Option<Origin>,
+    ) -> Result<Response> {
         timeout(
             self.inner.config.request_timeout,
-            self.execute_inner(request),
+            self.execute_inner(request, origin),
         )
         .await
         .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "request timed out"))?
     }
 
-    async fn execute_inner(&self, mut request: Request) -> Result<Response> {
+    async fn execute_inner(
+        &self,
+        mut request: Request,
+        origin: Option<Origin>,
+    ) -> Result<Response> {
         let redirect = &self.inner.config.redirect;
         for hop in 0..=redirect.max_redirects {
             if let Some(before) = &self.before {
                 before(&mut request)?;
             }
             validate_request(&request)?;
+            if origin
+                .as_ref()
+                .is_some_and(|origin| request.url.origin() != *origin)
+            {
+                return Err(BrowserError::Redirect(
+                    "subresource URL leaves the document origin".into(),
+                ));
+            }
             let (method, url) = (request.method.clone(), request.url.clone());
             let mut response = self.inner.send(&request).await?;
             let location = response.headers.get(LOCATION);

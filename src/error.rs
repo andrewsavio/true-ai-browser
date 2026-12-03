@@ -36,7 +36,9 @@ pub enum BrowserError {
         status: Option<u16>,
     },
 
-    #[error("OS coherence violation: expected {expected_os}, observed {observed_os} (ja4t={ja4t:?})")]
+    #[error(
+        "OS coherence violation: expected {expected_os}, observed {observed_os} (ja4t={ja4t:?})"
+    )]
     OsCoherenceViolation {
         expected_os: String,
         observed_os: String,
@@ -60,6 +62,12 @@ pub enum BrowserError {
 
     #[error("operation cancelled")]
     Cancelled,
+    #[error("browser session is closed")]
+    SessionClosed,
+    #[error("JavaScript error: {0}")]
+    JavaScript(String),
+    #[error("JavaScript execution timed out")]
+    JavaScriptTimeout,
 
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -112,7 +120,13 @@ impl BrowserError {
     }
 
     pub fn is_mtu_suspected(&self) -> bool {
-        matches!(self, Self::Tls { mtu_suspected: true, .. })
+        matches!(
+            self,
+            Self::Tls {
+                mtu_suspected: true,
+                ..
+            }
+        )
     }
 
     pub fn is_cancelled(&self) -> bool {
@@ -122,7 +136,9 @@ impl BrowserError {
     pub fn is_coherence_violation(&self) -> bool {
         matches!(
             self,
-            Self::PersonaCoherence(_) | Self::HeaderCoherence(_) | Self::OsCoherenceViolation { .. }
+            Self::PersonaCoherence(_)
+                | Self::HeaderCoherence(_)
+                | Self::OsCoherenceViolation { .. }
         )
     }
 }
