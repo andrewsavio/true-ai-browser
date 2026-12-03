@@ -6,6 +6,10 @@ Start with the [MCP demo](poc/phase4poc.md) or the [browser comparison](poc/brow
 
 Fork the repository for proposed changes and open a pull request for maintainer review. External-contributor workflows require approval. Maintainers inspect changes to workflow files, dependencies, and network behavior before approving runs. [Private security reporting](SECURITY.md)
 
+## Contribution licensing
+
+Contributions intentionally submitted for inclusion are covered by the [Apache License 2.0](LICENSE) as described in Section 5, unless explicitly stated otherwise. Submit only material you have the right to contribute, and keep any applicable third-party copyright and license notices.
+
 ## Windows setup
 
 The verified build target is Windows x64 with the MSVC toolchain. The source uses Rust 2024 edition and declares Rust 1.88 as its minimum. The Phase 1 sign-off ran on Rust 1.100.1.

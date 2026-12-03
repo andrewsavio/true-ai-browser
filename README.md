@@ -65,3 +65,7 @@ cargo test --locked -- --test-threads=1
 ```
 
 The standard suite includes the practical pagination regressions. The Phase 6 report lists prerequisites for the opt-in soak, memory comparison, cloud latency comparison, and live-agent test.
+
+## License
+
+True AI Browser is licensed under the [Apache License 2.0](LICENSE). Third-party dependencies remain subject to their respective licenses.
