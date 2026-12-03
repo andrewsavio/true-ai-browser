@@ -53,6 +53,8 @@ This measures browser plus client overhead for deterministic tasks. Platform, pr
 
 ## Reproduce
 
+The [public GitHub Actions workflow](https://github.com/andrewsavio/true-ai-browser/actions/workflows/browser-benchmark.yml) runs all three engines on the same Ubuntu runner. Repository collaborators can dispatch it with a trial count, and anyone can inspect the run summary. The run artifact contains raw timings, errors, and the recorded environment. The Linux run uses a release build, so its timings form a separate comparison from the Windows/WSL results above.
+
 Install the Python MCP SDK and Playwright, install Chromium, and build True AI Browser. Start the fixture on a loopback interface reachable from all three processes. For the Windows/WSL setup, start the fixture in Ubuntu and use WSL localhost forwarding.
 
 ```powershell
