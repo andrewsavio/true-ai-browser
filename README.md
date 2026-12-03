@@ -1,67 +1,63 @@
 # True AI Browser
 
-A Rust project building a headless browser engine for AI agents. **Phases 1 through 6 are complete.** The core combines certificate-verified HTTP transport, V8-backed browser sessions, token-budgeted semantic snapshots, and an MCP tool server.
+**A headless Rust browser engine for AI agents.** It loads web pages, runs trusted JavaScript in V8, and exposes navigation, snapshots, clicks, and form entry through MCP.
 
-## Run the proof of concept
+[See a verified demo](poc/phase4poc.md) · [Connect an agent](#connect-an-agent) · [Explore the architecture](#architecture) · [Read the benchmarks](phase_6.md)
 
-On Windows x64 with the [development prerequisites](CONTRIBUTING.md#windows-setup), run this from the repository root.
+| **15 concurrent sessions** | **27,000 verified interactions** | **5.46 ms local p95** |
+| :---: | :---: | :---: |
+| Sustained for 30 minutes | Click and snapshot cycles in the soak | Click through the returned snapshot |
+
+These are measured Windows fixture results. The soak peaked at **126.48 MB** of process working set. [Benchmark methods and results](phase_6.md)
+
+![Verified True AI Browser MCP demo showing a five-action batch, a counter update, expired references, and password handoff](poc/assets/phase4-proof.png)
+
+## What it does
+
+- **Reads pages within an agent's context budget.** Semantic snapshots expose headings, text, and actionable controls. Pagination lets an agent continue when the preview is truncated.
+- **Acts on the current page.** Agents use snapshot references to click and type. Batches return a single net diff, and stale references are rejected.
+- **Respects site restrictions.** Password and CAPTCHA pages return human handoff. HTTP 401, 403, and 429 stop automation and return a restriction result.
+
+## Connect an agent
+
+On Windows x64, install the [build prerequisites](CONTRIBUTING.md#windows-setup), then run from the repository root.
 
 ```powershell
 . .\scripts\dev_env.ps1
-cargo run --locked --example phase1_poc
-```
-
-The demo starts a loopback HTTP server, sends two requests through the public client API, verifies the request hook, and confirms both requests used one TCP connection. See the [Phase 1 proof of concept](poc/phase1poc.md) for expected output and commands for the TLS and proxy tests.
-
-## Run a browser session
-
-The [Phase 2 proof of concept](poc/phase2poc.md) includes a runnable form demo and a screenshot of its verified results. The [Phase 2 report](phase_2.md) covers the session API, benchmarks, and test commands.
-
-~~~powershell
-cargo run --locked --example phase2_poc
-~~~
-
-## Inspect semantic snapshots
-
-The [Phase 3 proof of concept](poc/phase3poc.md) includes a runnable snapshot demo and a screenshot of the verified results. The [Phase 3 report](phase_3.md) covers the snapshot API, confidence flags, canvas OCR, and the five gates.
-
-~~~powershell
-cargo run --locked --example phase3_poc
-~~~
-
-## Connect an MCP client
-
-The [Phase 4 proof of concept](poc/phase4poc.md) includes a runnable MCP demo and a screenshot of the verified run. The [Phase 4 report](phase_4.md) documents stdio configuration, ref expiry, and the five gates.
-
-~~~powershell
 cargo build --locked --bin true-ai-browser-mcp
 cargo run --locked --example phase4_poc
-~~~
+```
 
-## Headless compatibility
+Register `true-ai-browser-mcp` as a local **stdio MCP server** in your agent. Pass `--allow-origin https://example.org` to allow a public HTTPS origin. Local loopback fixtures work with the default policy. [Client configuration, tool schemas, and snapshot pagination](phase_4.md)
 
-The [Phase 5 proof of concept](poc/phase5poc.md) includes a runnable demo and a screenshot of all four gates passing. The [Phase 5 verification report](phase_5.md) covers the CDP audit, canvas fallback, site restrictions, and MCP session recovery.
+## Architecture
 
-## Parallel MCP sessions and benchmarks
+```mermaid
+flowchart LR
+    A["AI agent"] <-->|"MCP over stdio"| B["Navigation, actions and handoff"]
+    B --> C["HTML5 DOM + V8 session"]
+    C --> D["HTTP transport<br/>Hyper + BoringSSL"]
+    C --> E["Semantic snapshots and diffs"]
+    E --> B
+```
 
-The [Phase 6 proof of concept](poc/phase6poc.md) includes a runnable demo and a screenshot of the five verified gates. The [Phase 6 report](phase_6.md) covers shared session hosting, load and memory measurements, task verification, and live agent integration.
+The engine operates on the DOM and semantic tree. It has no visual page renderer, and automatic page scripts are limited to trusted loopback fixtures. [Developer guide and code map](CONTRIBUTING.md#code-map)
 
-## What Phase 1 proved
+## Demos and engineering evidence
 
-| Check | Local Windows result |
-| --- | --- |
-| HTTP/2 throughput | 1,000 sequential HTTPS requests in 2.577 seconds over one TLS connection |
-| Proxy failover | 500 requests completed. One rejected tunnel recovered through failover |
-| Memory at concurrency | 22.2 MB peak process working set with 50 simultaneous HTTPS connections |
-| TLS audit | Packet capture documented differences in both JA3 and JA4 from installed Chrome |
-| Input fixtures | Deterministic pointer, keyboard, scroll, and touch sequences passed |
+All six phases have runnable proofs of concept and test reports.
 
-These measurements come from local debug-build fixtures. The memory figure includes both the client and test server. The [Phase 1 report](phase_1.md) records thresholds, methodology, and reproduction commands.
+| Phase | What to explore | Demo | Results |
+| --- | --- | --- | --- |
+| 1 | Verified TLS, HTTP pooling, proxy recovery | [Run](poc/phase1poc.md) | [Report](phase_1.md) |
+| 2 | HTML parsing, V8 sessions, DOM mutations | [Run](poc/phase2poc.md) | [Report](phase_2.md) |
+| 3 | Semantic snapshots, binary diffs, canvas OCR | [Run](poc/phase3poc.md) | [Report](phase_3.md) |
+| 4 | MCP tools, action references, protected-page handoff | [Run](poc/phase4poc.md) | [Report](phase_4.md) |
+| 5 | Site restrictions, timeout recovery, GPU fallback | [Run](poc/phase5poc.md) | [Report](phase_5.md) |
+| 6 | Parallel sessions, memory, latency, and live agent verification | [Run](poc/phase6poc.md) | [Report](phase_6.md) |
 
-## Design
+```powershell
+cargo test --locked -- --test-threads=1
+```
 
-- **Protocol drivers.** Hyper handles HTTP framing and BoringSSL handles verified TLS. The application owns routing, connection leases, hooks, and redirect policy.
-- **Connection lifecycle.** A pool key includes the origin and proxy route. A connection becomes reusable after the response body finishes. A mid-response timeout closes the connection and releases the pool slot.
-- **Request policy.** Proxy failover occurs during tunnel setup. Transport failures after sending are returned directly to the caller. Cross-origin redirects strip explicit credentials by default and response collection and decompression enforce byte limits.
-
-See the [code map and contribution guide](CONTRIBUTING.md) to jump into the implementation.
+The standard suite includes the practical pagination regressions. The Phase 6 report lists prerequisites for the opt-in soak, memory comparison, cloud latency comparison, and live-agent test.
